@@ -1,0 +1,109 @@
+# FinCore — Development & Assessment Progress
+
+Initial state: planning documents prepared only. No project scaffold, GitHub repository, database connection, implementation, tests, PR, deployment or assessment completion has been verified. Update this file from actual evidence after every task; never infer completion.
+
+## Status legend
+- NOT STARTED — no implementation verified.
+- IN PROGRESS — work exists but completion has not been verified.
+- BLOCKED — prerequisite or acceptance criterion unresolved.
+- VERIFIED — acceptance criteria, tests and evidence verified locally; PR may still be pending.
+- PR OPEN — real PR exists; checks/review/merge pending.
+- MERGED — actual PR merged and synchronized into main; only use when all required assessment evidence is complete (or record a documented exception separately).
+
+## 00 — Foundation (not one of the 15 assessments)
+Branch: `chore/00-project-setup`  
+Status: NOT STARTED  
+PR: —
+
+- [ ] Copy REQUIREMENTS.md, AGENTS.md and PROGRESS.md into project root.
+- [ ] Confirm cohort AI policy and repository instructions.
+- [ ] Verify installed Node/npm, Python, Git and Docker/Compose; record versions.
+- [ ] Initialize Git main with instructions and safe gitignore; create empty GitHub repo and push bootstrap commit.
+- [ ] Create setup branch; scaffold npm workspaces, Next.js, Express and FastAPI; create Python venv and dependency manifests.
+- [ ] Configure `.env.example`, ignore secrets and provide environment validation.
+- [ ] Create Supabase development project; configure server-only verified TLS connection, connectivity check and migration tooling; verify `SELECT 1`.
+- [ ] Start Redis; provide separate local PostgreSQL test configuration; check isolation from cloud DB.
+- [ ] Add health/readiness endpoints, basic tests and service-status page; verify all services locally.
+- [ ] Add minimal PR CI and README with exact PowerShell commands, actual version details and configuration instructions.
+- [ ] Inspect diff and test output; create actual setup commits; push branch and open PR.
+- [ ] Configure branch protection/review where supported; merge setup PR and sync local main.
+
+## 15 mandatory assessments — sequential branches
+All rows start NOT STARTED. Branch names are agreed workflow choices, not handbook wording. Objective summaries below are tracking aids; full criteria are in REQUIREMENTS.md. Earlier real prerequisites are allowed only as described in AGENTS.md.
+
+| No. | Assessment | Branch | Status | PR / evidence |
+|---|---|---|---|---|
+| 01 | Financial customer frontend | `assessment/01-financial-frontend` | NOT STARTED | — |
+| 02 | Financial REST APIs | `assessment/02-financial-rest-apis` | NOT STARTED | — |
+| 03 | Double-entry ledger database | `assessment/03-double-entry-ledger` | NOT STARTED | — |
+| 04 | Financial identity and authorization | `assessment/04-identity-authorization` | NOT STARTED | — |
+| 05 | Python financial calculations | `assessment/05-python-calculations` | NOT STARTED | — |
+| 06 | FastAPI risk analytics | `assessment/06-risk-analytics` | NOT STARTED | — |
+| 07 | Transfer consistency engine | `assessment/07-transfer-consistency` | NOT STARTED | — |
+| 08 | Payment and notification integrations | `assessment/08-payment-integrations` | NOT STARTED | — |
+| 09 | Containerized financial stack | `assessment/09-containerization` | NOT STARTED | — |
+| 10 | Git and change governance | `assessment/10-git-governance` | NOT STARTED | — |
+| 11 | Secure financial CI/CD | `assessment/11-secure-cicd` | NOT STARTED | — |
+| 12 | Ledger and payment testing | `assessment/12-ledger-payment-testing` | NOT STARTED | — |
+| 13 | Financial API contracts | `assessment/13-api-contracts` | NOT STARTED | — |
+| 14 | Secure deployment and recovery | `assessment/14-deployment-recovery` | NOT STARTED | — |
+| 15 | Financial incident simulation | `assessment/15-incident-simulation` | NOT STARTED | — |
+
+## Minimum assessment-specific verification targets
+In addition to these targets, every assessment must meet the full source checklist, tests, documentation and evidence requirements. Do not skip or mark complete based on the summary alone.
+
+| No. | Verification target |
+|---|---|
+| 01 | Responsive customer/staff dashboard: real balances, beneficiaries, transfers, history, disputes, reports; simulated labels and states; real backend behavior. Minimal secure supporting APIs and ledger foundations as needed. |
+| 02 | Validated account, wallet, beneficiary, transfer, payment intent, refund, reversal, dispute, statement REST APIs; standard errors and authorization. |
+| 03 | Migrations, accounts, ledger, transactions, holds, settlements, audit; immutable balanced entries, precision, references, constraints. |
+| 04 | Secure sessions, refresh/revocation, five roles, resource permissions, MFA simulation, transaction confirmation, reauthentication, audit. |
+| 05 | Decimal fee, interest, statement and reconciliation calculations; explicit rounding, sample input/output, boundary tests and benchmark. |
+| 06 | FastAPI velocity/unusual-pattern flags and operations reports; synthetic data, validation, tests and benchmark; decision-support disclaimer. |
+| 07 | Atomic double-entry transfers, balance checks, idempotency, state transitions and concurrent safety; locking explanation. |
+| 08 | Actual test-mode payment and email/SMS sandbox integrations, signature verification, event deduplication and reconciliation; disclose provider test limits. |
+| 09 | Frontend, API, Python, DB, Redis and worker containers; non-root, private networking, health checks, persistent volumes, secret injection, reproducible configuration. |
+| 10 | Evidence of real PRs/reviews and branch protection, semantic commits, migration review, release tag and safe hotfix workflow. |
+| 11 | Automated tests, dependency/secret/image scans, versioned/signed artifacts where available, staging validation, approvals, rollback. |
+| 12 | Insufficient funds, duplicates, concurrency, reversal, webhook replay, rounding boundaries, failed settlement, ledger invariants; regression/e2e evidence. |
+| 13 | Swagger/OpenAPI + Postman; lifecycle, ledger semantics, idempotency, errors, signatures, pagination, statement exports and sandbox setup. |
+| 14 | Live HTTPS, restricted DB access, encrypted backup, successful restore drill, monitoring and separate environments. |
+| 15 | Duplicate payment events, settlement mismatch, unbalanced posting, latency and suspicious alerts; timeline, RCA, corrective action and recovery proof; capstone demonstration. |
+
+## Per-assessment update template (copy for each actual task)
+```text
+Assessment:
+Branch:
+Status:
+Started / verified date:
+Requirement checklist and implementation:
+Changed files:
+Test commands and actual results:
+Evidence paths / CI URL:
+Commit IDs:
+PR URL / review status:
+Merge verified:
+Known limitations / blockers:
+Next action:
+```
+
+## Final submission checklist
+- [ ] All 15 assessments verified and merged, with meaningful commit history and actual PR evidence.
+- [ ] Capstone: concurrent transfers, duplicate payment webhooks, failed settlement and reversal; ledger stays balanced and retries never post twice.
+- [ ] GitHub repository URL, live application URL and API base URL.
+- [ ] Complete README (prerequisites, env, migrations, seeds, run/test/deploy commands).
+- [ ] All 15 assessment-specific docs with real test evidence; architecture, ER and service/data-flow diagrams.
+- [ ] Swagger/OpenAPI spec and Postman collection; statement exports and sandbox instructions.
+- [ ] Automated tests, execution/coverage report, Dockerfiles and Compose configs.
+- [ ] GitHub Actions workflows and actual CI/CD run evidence, review/approval/rollback evidence.
+- [ ] HTTPS, monitoring, encrypted backup and successful restore evidence; environment separation.
+- [ ] Incident reports with RCA, regression tests and actual recovery evidence.
+- [ ] Demo accounts for 5 roles and at least two customers using only synthetic data; safe credential-sharing method.
+- [ ] Demo recording or live demonstration and known limitations, mocks, provider test-mode details.
+- [ ] No secrets or real financial data; learner prepared for technical review and small requested changes.
+
+## Current blockers / decisions
+- Repository URL, GitHub plan/reviewer, local tool versions, Supabase credentials and connection method: not yet verified.
+- Hosting provider/domain, sandbox accounts and staging setup: later decisions.
+- Assessment 01 depends on a minimal functional backend; full dedicated API/database/auth assessments follow. No fake frontend-only completion.
+- No real evidence exists yet. Do not manufacture it.
