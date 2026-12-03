@@ -117,13 +117,13 @@ Copy-Item apps\frontend\.env.example apps\frontend\.env.local
 Copy-Item apps\analytics\.env.example apps\analytics\.env
 ```
 
-## 8. Supabase PostgreSQL Setup
+## 8. Supabase PostgreSQL Setup & Migrations
 
 1. Create a Supabase project for FinCore development.
-2. Do **not** use the public Supabase Data API or Supabase Auth to bypass Express authorization.
+2. Do **not** use the public Supabase Data API or Supabase Auth to bypass Express authorization. Domain tables are placed in the dedicated `fincore` PostgreSQL schema.
 3. Obtain the PostgreSQL connection string:
    - Use the **Direct connection** if your network supports IPv6, **or** the **Session Pooler** connection on port `5432`.
-4. Set `DATABASE_URL` in `apps/backend/.env`.
+4. Set `DATABASE_URL` and `DEMO_USER_PASSWORD` in `apps/backend/.env`.
 5. Keep TLS certificate verification enabled (`DATABASE_SSL_MODE=verify-full`). Download the Supabase root CA certificate locally (do not commit `.crt`/`.pem` files) and set `DATABASE_SSL_CA_PATH` if needed. Never set `rejectUnauthorized: false`.
 6. Verify database connectivity (`SELECT 1`):
 
@@ -132,11 +132,13 @@ npm run db:check        # Supabase PostgreSQL (verified TLS)
 npm run db:check:test   # Isolated local Docker PostgreSQL (port 5433)
 ```
 
-7. Run migrations (once domain migrations exist in Assessment 01+):
+7. Run migrations and idempotent synthetic seeds (verify on local test DB first):
 
 ```powershell
+npm run db:migrate:test
+npm run db:seed:test
 npm run db:migrate
-npm run db:migrate:down
+npm run db:seed
 ```
 
 8. **Test database isolation:** Automated tests only read `TEST_DATABASE_URL` when `NODE_ENV=test` (with `TEST_DATABASE_SSL_MODE=disable` allowed only for localhost) and never touch `DATABASE_URL`.
@@ -186,7 +188,9 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 ## 11. Health & Documentation URLs
 
-- Frontend status page: `http://localhost:3000`
+- Frontend landing / login / register: `http://localhost:3000`, `/login`, `/register`, `/status`
+- Customer portal: `/customer`, `/customer/wallet`, `/customer/beneficiaries`, `/customer/send`, `/customer/transactions`, `/customer/disputes`
+- Operations portal (staff roles): `/operations`, `/operations/transactions`, `/operations/disputes`, `/operations/reports`
 - Backend liveness: `http://localhost:5000/health`
 - Backend readiness (PostgreSQL, Redis, Analytics): `http://localhost:5000/ready`
 - Backend API v1 metadata: `http://localhost:5000/api/v1`
@@ -201,9 +205,10 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 npm run lint           # ESLint across frontend & backend
 npm run typecheck      # TypeScript checks across frontend & backend
 npm run test:frontend  # Frontend Vitest + React Testing Library
-npm run test:backend   # Backend Vitest + Supertest
+npm run test:backend   # Backend Vitest + Supertest (uses isolated TEST_DATABASE_URL)
 npm run test:analytics # Analytics pytest (via apps/analytics/.venv)
-npm test               # All Node + Python foundation tests
+npm run test:e2e       # Playwright E2E customer journey (requires running app + test DB)
+npm test               # All Node + Python unit/integration tests
 npm run build          # Production builds for frontend & backend
 ```
 

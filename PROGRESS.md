@@ -11,9 +11,9 @@ Initial state: planning documents prepared only. No project scaffold, GitHub rep
 - MERGED — actual PR merged and synchronized into main; only use when all required assessment evidence is complete (or record a documented exception separately).
 
 ## 00 — Foundation (not one of the 15 assessments)
-Branch: `chore/00-project-setup`  
-Status: PR OPEN (local verification complete; PR #1 open, CI fix pushed for re-verification)  
-PR: https://github.com/MayankAgrawal2005/FinCore/pull/1 (`chore/00-project-setup` -> `main`)
+Branch: `chore/00-project-setup` (merged and deleted)  
+Status: MERGED  
+PR: https://github.com/MayankAgrawal2005/FinCore/pull/1 (`merge_commit_sha`: `08afd65`)
 
 - [x] Copy REQUIREMENTS.md, AGENTS.md and PROGRESS.md into project root.
 - [ ] Confirm cohort AI policy and repository instructions.
@@ -26,7 +26,7 @@ PR: https://github.com/MayankAgrawal2005/FinCore/pull/1 (`chore/00-project-setup
 - [x] Add health/readiness endpoints, basic tests and service-status page; verify all services locally. (`http://localhost:3000`, `5000/health`, `5000/ready` HTTP 200, `8000/health`, `8000/ready` verified.)
 - [x] Add minimal PR CI and README with exact PowerShell commands, actual version details and configuration instructions.
 - [x] Inspect diff and test output; create actual setup commits; push branch and open PR. (`https://github.com/MayankAgrawal2005/FinCore/pull/1` opened.)
-- [ ] Configure branch protection/review where supported; merge setup PR and sync local main.
+- [x] Configure branch protection/review where supported; merge setup PR and sync local main. (PR #1 merged at `08afd65`, `main` synced.)
 
 ### Phase 00 Security Verification
 - **Git & tracked secret scan:** Scanned all commits in Git history (`git rev-list --all`) and tracked files; `0` non-placeholder credential, JWT secret, or private-key hits. Only `.env.example` templates are tracked; real `.env` files and `certs/` remain gitignored.
@@ -48,7 +48,7 @@ All rows start NOT STARTED. Branch names are agreed workflow choices, not handbo
 
 | No. | Assessment | Branch | Status | PR / evidence |
 |---|---|---|---|---|
-| 01 | Financial customer frontend | `assessment/01-financial-frontend` | NOT STARTED | — |
+| 01 | Financial customer frontend | `assessment/01-financial-frontend` | VERIFIED | [assessment-01-financial-frontend.md](docs/assessments/assessment-01-financial-frontend.md) • [evidence](docs/evidence/assessment-01/) |
 | 02 | Financial REST APIs | `assessment/02-financial-rest-apis` | NOT STARTED | — |
 | 03 | Double-entry ledger database | `assessment/03-double-entry-ledger` | NOT STARTED | — |
 | 04 | Financial identity and authorization | `assessment/04-identity-authorization` | NOT STARTED | — |
@@ -118,7 +118,6 @@ Next action:
 - [ ] No secrets or real financial data; learner prepared for technical review and small requested changes.
 
 ## Current blockers / decisions
-- Local tool versions verified (Node v22.18.0, npm 10.9.3, Python 3.11.8, pip 24.0, Git 2.41.0.windows.3, Docker 29.10.1, Docker Compose v5.8.1).
-- GitHub remote configured (`https://github.com/MayankAgrawal2005/FinCore.git`); opening/merging the Phase 00 PR (`chore/00-project-setup` -> `main`) and configuring branch protection remain pending user action.
+- Assessment 01 is implemented and verified locally (tests, builds, migrations, seed, Playwright E2E, and 14 browser screenshots); PR creation/CI run/merge for `assessment/01-financial-frontend` pending push & user review.
+- Assessments 02 through 15 remain `NOT STARTED` and will proceed sequentially after Assessment 01 PR merge and user approval.
 - Hosting provider/domain, sandbox accounts and staging setup: later decisions.
-- Assessment 01 depends on a minimal functional backend; full dedicated API/database/auth assessments follow. No fake frontend-only completion.
