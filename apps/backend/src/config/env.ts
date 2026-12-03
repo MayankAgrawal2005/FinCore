@@ -45,6 +45,8 @@ const envSchema = z
     REDIS_URL: z.string().url().default("redis://localhost:6379"),
     JWT_ACCESS_SECRET: z.preprocess(emptyToUndefined, z.string().min(32).optional()),
     JWT_REFRESH_SECRET: z.preprocess(emptyToUndefined, z.string().min(32).optional()),
+    JWT_ACCESS_EXPIRES_IN: z.string().default("1h"),
+    DEMO_USER_PASSWORD: z.preprocess(emptyToUndefined, z.string().min(8).optional()),
     LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   })
   .superRefine((data, ctx) => {
