@@ -12,20 +12,20 @@ Initial state: planning documents prepared only. No project scaffold, GitHub rep
 
 ## 00 — Foundation (not one of the 15 assessments)
 Branch: `chore/00-project-setup`  
-Status: BLOCKED (local scaffold, builds, tests, and service-to-service health verified; Docker, Supabase credentials, and GitHub remote pending)  
-PR: —
+Status: VERIFIED (local services, Docker localhost containers, Supabase SELECT 1, tests, and builds verified; GitHub PR creation/merge pending)  
+PR: Pending creation on GitHub (`chore/00-project-setup` -> `main`)
 
 - [x] Copy REQUIREMENTS.md, AGENTS.md and PROGRESS.md into project root.
 - [ ] Confirm cohort AI policy and repository instructions.
-- [x] Verify installed Node/npm, Python, Git and Docker/Compose; record versions. (Node v22.18.0, npm 10.9.3, Python 3.11.8, pip 24.0, Git 2.41.0.windows.3 verified; Docker/Docker Compose not installed on host.)
-- [ ] Initialize Git main with instructions and safe gitignore; create empty GitHub repo and push bootstrap commit. (Local `main` initialized and bootstrap commit `e48044e` created; GitHub remote URL pending user setup.)
+- [x] Verify installed Node/npm, Python, Git and Docker/Compose; record versions. (Node v22.18.0, npm 10.9.3, Python 3.11.8, pip 24.0, Git 2.41.0.windows.3, Docker 29.10.1, Docker Compose v5.8.1.)
+- [x] Initialize Git main with instructions and safe gitignore; create empty GitHub repo and push bootstrap commit. (`main` `e48044e` pushed to `https://github.com/MayankAgrawal2005/FinCore.git`.)
 - [x] Create setup branch; scaffold npm workspaces, Next.js, Express and FastAPI; create Python venv and dependency manifests.
 - [x] Configure `.env.example`, ignore secrets and provide environment validation.
-- [ ] Create Supabase development project; configure server-only verified TLS connection, connectivity check and migration tooling; verify `SELECT 1`. (Pool, TLS `verify-full` config, `db:check`, and `node-pg-migrate` runner implemented; live `SELECT 1` pending user Supabase credentials.)
-- [ ] Start Redis; provide separate local PostgreSQL test configuration; check isolation from cloud DB. (`docker-compose.yml` and `TEST_DATABASE_URL` isolation implemented; live containers pending Docker installation.)
-- [x] Add health/readiness endpoints, basic tests and service-status page; verify all services locally.
+- [x] Create Supabase development project; configure server-only verified TLS connection, connectivity check and migration tooling; verify `SELECT 1`. (`npm run db:check` -> `SELECT 1 -> 1`.)
+- [x] Start Redis; provide separate local PostgreSQL test configuration; check isolation from cloud DB. (`fincore-redis` healthy on `127.0.0.1:6379`, `fincore-postgres-test` healthy on `127.0.0.1:5433`, `npm run db:check:test` -> `SELECT 1 -> 1`.)
+- [x] Add health/readiness endpoints, basic tests and service-status page; verify all services locally. (`http://localhost:3000`, `5000/health`, `5000/ready` HTTP 200, `8000/health`, `8000/ready` verified.)
 - [x] Add minimal PR CI and README with exact PowerShell commands, actual version details and configuration instructions.
-- [ ] Inspect diff and test output; create actual setup commits; push branch and open PR. (Local commits created on `chore/00-project-setup`; push and PR pending GitHub remote.)
+- [ ] Inspect diff and test output; create actual setup commits; push branch and open PR. (Commits pushed to `origin/chore/00-project-setup`; PR not opened on GitHub yet.)
 - [ ] Configure branch protection/review where supported; merge setup PR and sync local main.
 
 ## 15 mandatory assessments — sequential branches
@@ -103,7 +103,7 @@ Next action:
 - [ ] No secrets or real financial data; learner prepared for technical review and small requested changes.
 
 ## Current blockers / decisions
-- Local tool versions verified (Node v22.18.0, npm 10.9.3, Python 3.11.8, pip 24.0, Git 2.41.0.windows.3); Docker and Docker Compose are not installed on the local machine yet, blocking live Redis/test-PostgreSQL container verification.
-- GitHub repository URL/plan/reviewer and Supabase credentials/TLS CA certificate: pending user setup.
+- Local tool versions verified (Node v22.18.0, npm 10.9.3, Python 3.11.8, pip 24.0, Git 2.41.0.windows.3, Docker 29.10.1, Docker Compose v5.8.1).
+- GitHub remote configured (`https://github.com/MayankAgrawal2005/FinCore.git`); opening/merging the Phase 00 PR (`chore/00-project-setup` -> `main`) and configuring branch protection remain pending user action.
 - Hosting provider/domain, sandbox accounts and staging setup: later decisions.
 - Assessment 01 depends on a minimal functional backend; full dedicated API/database/auth assessments follow. No fake frontend-only completion.

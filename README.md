@@ -72,7 +72,8 @@ Verified on Windows development machine during Phase 00 setup:
 | Python | `3.11.8` | Installed |
 | pip | `24.0` | Installed |
 | Git | `2.41.0.windows.3` | Installed |
-| Docker / Docker Compose | — | Not installed locally (see Known Limitations) |
+| Docker | `29.10.1` | Installed & running |
+| Docker Compose | `v5.8.1` | Installed & running |
 
 ## 6. Installation Commands (Windows PowerShell)
 
@@ -127,7 +128,8 @@ Copy-Item apps\analytics\.env.example apps\analytics\.env
 6. Verify database connectivity (`SELECT 1`):
 
 ```powershell
-npm run db:check
+npm run db:check        # Supabase PostgreSQL (verified TLS)
+npm run db:check:test   # Isolated local Docker PostgreSQL (port 5433)
 ```
 
 7. Run migrations (once domain migrations exist in Assessment 01+):
@@ -137,7 +139,7 @@ npm run db:migrate
 npm run db:migrate:down
 ```
 
-8. **Test database isolation:** Automated tests only read `TEST_DATABASE_URL` when `NODE_ENV=test` and never touch `DATABASE_URL`.
+8. **Test database isolation:** Automated tests only read `TEST_DATABASE_URL` when `NODE_ENV=test` (with `TEST_DATABASE_SSL_MODE=disable` allowed only for localhost) and never touch `DATABASE_URL`.
 
 ## 9. Redis & Local Test PostgreSQL (Docker Compose)
 
@@ -148,9 +150,9 @@ npm run infra:up
 npm run infra:ps
 ```
 
-This starts:
-- **Redis** on `localhost:6379` (persistent `fincore_redis_data` volume)
-- **Isolated test PostgreSQL** on `localhost:5433` (persistent `fincore_postgres_test_data` volume, avoiding conflicts with port `5432`)
+This starts (bound to `127.0.0.1` localhost only):
+- **Redis** on `127.0.0.1:6379` (persistent `fincore_redis_data` volume)
+- **Isolated test PostgreSQL** on `127.0.0.1:5433` (persistent `fincore_postgres_test_data` volume, avoiding conflicts with port `5432`)
 
 To stop containers:
 
@@ -214,5 +216,5 @@ npm run build          # Production builds for frontend & backend
 ## 14. Known Limitations (Phase 00)
 
 - **Foundation only:** No financial domain tables, authentication routes, transfers, or calculation engines exist yet; those begin in Assessment 01.
-- **Docker unavailable locally:** Docker and Docker Compose are not currently installed on the development machine, so live Redis (`6379`) and isolated test PostgreSQL (`5433`) containers could not be started/verified yet.
-- **Supabase & GitHub remote pending:** Supabase `DATABASE_URL` and the GitHub `origin` remote URL have not been configured yet.
+- **Dependency advisories:** Production dependency audit (`npm audit --omit=dev`) has 0 critical vulnerabilities; 6 remaining moderate/high advisories require major breaking upgrades (`next@16`, `zod@4`, `node-pg-migrate@9`).
+- **PR & branch protection pending:** `chore/00-project-setup` is pushed to GitHub; opening/merging the setup PR and configuring `main` branch protection remain pending.
