@@ -1,0 +1,220 @@
+# FinCore — Simulated Digital Wallet, Ledger & Payment Processing Platform
+
+> **Educational Simulation Notice:** FinCore is an educational software engineering project using **simulated INR funds** and **synthetic users**. No real money, live banking credentials, production payment keys, or real KYC data may be used.
+
+## 1. Project Overview
+
+FinCore simulates a digital finance platform where customers can manage wallets, add beneficiaries, execute transfers, review statements, and raise disputes, while operations staff investigate suspicious activity and reconcile payment-provider events.
+
+- **Authoritative Requirements:** [REQUIREMENTS.md](REQUIREMENTS.md)
+- **Engineering Rules & Git Workflow:** [AGENTS.md](AGENTS.md)
+- **Assessment Progress Tracker:** [PROGRESS.md](PROGRESS.md)
+
+## 2. Technology Stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, TanStack Query, React Hook Form, Zod, Lucide React, shadcn/ui foundation |
+| Core API | Node.js, Express.js, TypeScript, Zod, Helmet, CORS, Pino, Swagger/OpenAPI |
+| Database | PostgreSQL via `pg` + `node-pg-migrate` (Supabase cloud dev DB; isolated local PostgreSQL for tests) |
+| Python Service | Python 3, FastAPI, Uvicorn, Pydantic, `pydantic-settings`, HTTPX |
+| Cache & Jobs | Redis, `ioredis`, BullMQ |
+| Testing | Vitest, React Testing Library, Supertest, pytest, Playwright |
+| DevOps | Git, GitHub, Docker Compose, GitHub Actions |
+
+## 3. Architecture Overview
+
+- **Next.js Frontend (`apps/frontend`, port `3000`)**: User interface consuming Express API endpoints. Contains no database credentials or server secrets.
+- **Express Core API (`apps/backend`, port `5000`)**: System of record for business logic, authorization, PostgreSQL transactions, BullMQ jobs, and API versioning (`/api/v1`). Proxies health/calculation calls to FastAPI with timeouts and request IDs (`x-request-id`).
+- **FastAPI Analytics Service (`apps/analytics`, port `8000`)**: Bounded internal calculation and risk-analytics service. Does not write directly to the ledger.
+- **PostgreSQL**: Primary relational store (Supabase for cloud development; isolated local PostgreSQL on host port `5433` for automated tests).
+- **Redis (`6379`)**: Cache and BullMQ backing store (never the source of financial truth).
+
+## 4. Repository Structure
+
+```text
+FinCore/
+  apps/
+    frontend/             # Next.js App Router UI (port 3000)
+    backend/              # Express TypeScript Core API (port 5000)
+      src/
+        config/           # Zod env validation & OpenAPI spec
+        database/         # pg pool, TLS config, SELECT 1 check, migration runner
+        middleware/       # Request ID, Pino logger, 404 & error handlers
+        modules/          # Feature modules (health/readiness in Phase 00)
+        workers/          # Redis & BullMQ foundation
+        utils/            # Logger, AppError, FastAPI HTTP client
+      tests/              # Backend Vitest + Supertest tests
+    analytics/            # Python FastAPI service (port 8000)
+      app/                # FastAPI entrypoint & Pydantic settings
+      tests/              # pytest health/readiness tests
+      requirements.txt    # Pinned Python dependencies
+  database/
+    migrations/           # node-pg-migrate migrations (added in Assessment 01+)
+    seeds/                # Synthetic seed data (added in Assessment 01+)
+  tests/e2e/              # Playwright end-to-end tests
+  docs/                   # Assessments, architecture diagrams, evidence, incidents
+  postman/                # Postman collections (Assessment 13)
+  scripts/                # Cross-platform dev & Python runner scripts
+  .github/                # PR checks workflow & PR template
+  docker-compose.yml      # Local Redis (6379) & isolated test PostgreSQL (5433)
+  .env.example            # Root placeholder environment reference
+```
+
+## 5. Prerequisites & Verified Local Versions
+
+Verified on Windows development machine during Phase 00 setup:
+
+| Tool | Verified Version | Status |
+|---|---|---|
+| Node.js | `v22.18.0` | Installed |
+| npm | `10.9.3` | Installed |
+| Python | `3.11.8` | Installed |
+| pip | `24.0` | Installed |
+| Git | `2.41.0.windows.3` | Installed |
+| Docker | `29.10.1` | Installed & running |
+| Docker Compose | `v5.8.1` | Installed & running |
+
+## 6. Installation Commands (Windows PowerShell)
+
+1. Install Node.js workspace dependencies from the repository root:
+
+```powershell
+npm install
+```
+
+2. Create and populate the Python virtual environment for `apps/analytics`:
+
+```powershell
+python -m venv apps\analytics\.venv
+.\apps\analytics\.venv\Scripts\Activate.ps1
+pip install -r apps\analytics\requirements.txt
+```
+
+To deactivate the Python virtual environment later:
+
+```powershell
+deactivate
+```
+
+## 7. Environment Configuration
+
+Never commit real `.env` files, credentials, tokens, or TLS keys. Only `.env.example` templates are tracked in Git.
+
+Each application loads its own configuration file:
+
+| Application | File Loaded | Template | Notes |
+|---|---|---|---|
+| Express Backend | `apps/backend/.env` (falls back to root `.env`) | `apps/backend/.env.example` / `.env.example` | Server-only (`DATABASE_URL`, `TEST_DATABASE_URL`, `REDIS_URL`, `JWT_*`) |
+| Next.js Frontend | `apps/frontend/.env.local` | `apps/frontend/.env.example` | Public `NEXT_PUBLIC_*` variables only |
+| FastAPI Analytics | `apps/analytics/.env` | `apps/analytics/.env.example` | Service host, port, log level |
+
+Copy the templates locally:
+
+```powershell
+Copy-Item apps\backend\.env.example apps\backend\.env
+Copy-Item apps\frontend\.env.example apps\frontend\.env.local
+Copy-Item apps\analytics\.env.example apps\analytics\.env
+```
+
+## 8. Supabase PostgreSQL Setup
+
+1. Create a Supabase project for FinCore development.
+2. Do **not** use the public Supabase Data API or Supabase Auth to bypass Express authorization.
+3. Obtain the PostgreSQL connection string:
+   - Use the **Direct connection** if your network supports IPv6, **or** the **Session Pooler** connection on port `5432`.
+4. Set `DATABASE_URL` in `apps/backend/.env`.
+5. Keep TLS certificate verification enabled (`DATABASE_SSL_MODE=verify-full`). Download the Supabase root CA certificate locally (do not commit `.crt`/`.pem` files) and set `DATABASE_SSL_CA_PATH` if needed. Never set `rejectUnauthorized: false`.
+6. Verify database connectivity (`SELECT 1`):
+
+```powershell
+npm run db:check        # Supabase PostgreSQL (verified TLS)
+npm run db:check:test   # Isolated local Docker PostgreSQL (port 5433)
+```
+
+7. Run migrations (once domain migrations exist in Assessment 01+):
+
+```powershell
+npm run db:migrate
+npm run db:migrate:down
+```
+
+8. **Test database isolation:** Automated tests only read `TEST_DATABASE_URL` when `NODE_ENV=test` (with `TEST_DATABASE_SSL_MODE=disable` allowed only for localhost) and never touch `DATABASE_URL`.
+
+## 9. Redis & Local Test PostgreSQL (Docker Compose)
+
+When Docker Desktop and Docker Compose are installed and running:
+
+```powershell
+npm run infra:up
+npm run infra:ps
+```
+
+This starts (bound to `127.0.0.1` localhost only):
+- **Redis** on `127.0.0.1:6379` (persistent `fincore_redis_data` volume)
+- **Isolated test PostgreSQL** on `127.0.0.1:5433` (persistent `fincore_postgres_test_data` volume, avoiding conflicts with port `5432`)
+
+To stop containers:
+
+```powershell
+npm run infra:down
+```
+
+## 10. Running Locally
+
+Start all three services together from the repository root:
+
+```powershell
+npm run dev
+```
+
+Or run each service in its own PowerShell terminal:
+
+```powershell
+npm run dev:frontend   # Next.js on http://localhost:3000
+npm run dev:backend    # Express on http://localhost:5000
+npm run dev:analytics  # FastAPI on http://localhost:8000 (uses apps/analytics/.venv)
+```
+
+To run FastAPI directly with an activated virtual environment:
+
+```powershell
+cd apps\analytics
+.\.venv\Scripts\Activate.ps1
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+## 11. Health & Documentation URLs
+
+- Frontend status page: `http://localhost:3000`
+- Backend liveness: `http://localhost:5000/health`
+- Backend readiness (PostgreSQL, Redis, Analytics): `http://localhost:5000/ready`
+- Backend API v1 metadata: `http://localhost:5000/api/v1`
+- Backend Swagger UI: `http://localhost:5000/api/docs`
+- Backend OpenAPI JSON: `http://localhost:5000/api/openapi.json`
+- Analytics liveness: `http://localhost:8000/health`
+- Analytics readiness: `http://localhost:8000/ready`
+
+## 12. Testing, Linting & Building
+
+```powershell
+npm run lint           # ESLint across frontend & backend
+npm run typecheck      # TypeScript checks across frontend & backend
+npm run test:frontend  # Frontend Vitest + React Testing Library
+npm run test:backend   # Backend Vitest + Supertest
+npm run test:analytics # Analytics pytest (via apps/analytics/.venv)
+npm test               # All Node + Python foundation tests
+npm run build          # Production builds for frontend & backend
+```
+
+## 13. Git & Assessment Workflow
+
+1. `main` is the protected base branch.
+2. Each phase/assessment is developed on its dedicated branch (`chore/00-project-setup`, then `assessment/01-...` through `assessment/15-...`) and merged via Pull Request into `main`.
+3. Every assessment requires verified implementation, tests, documentation (`docs/assessments/NN-<slug>.md`), evidence (`docs/evidence/`), and an updated [PROGRESS.md](PROGRESS.md).
+
+## 14. Known Limitations (Phase 00)
+
+- **Foundation only:** No financial domain tables, authentication routes, transfers, or calculation engines exist yet; those begin in Assessment 01.
+- **Dependency advisories:** Production dependency audit (`npm audit --omit=dev`) has 0 critical vulnerabilities; 6 remaining moderate/high advisories require major breaking upgrades (`next@16`, `zod@4`, `node-pg-migrate@9`).
+- **PR & branch protection pending:** `chore/00-project-setup` is pushed to GitHub; opening/merging the setup PR and configuring `main` branch protection remain pending.

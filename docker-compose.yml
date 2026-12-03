@@ -1,0 +1,49 @@
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: fincore-redis
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - fincore_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - fincore_net
+
+  postgres-test:
+    image: postgres:16-alpine
+    container_name: fincore-postgres-test
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_TEST_USER:-fincore_test}
+      POSTGRES_PASSWORD: ${POSTGRES_TEST_PASSWORD:-fincore_test_password}
+      POSTGRES_DB: ${POSTGRES_TEST_DB:-fincore_test}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - fincore_postgres_test_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_TEST_USER:-fincore_test} -d ${POSTGRES_TEST_DB:-fincore_test}",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - fincore_net
+
+volumes:
+  fincore_redis_data:
+  fincore_postgres_test_data:
+
+networks:
+  fincore_net:
+    driver: bridge

@@ -12,21 +12,36 @@ Initial state: planning documents prepared only. No project scaffold, GitHub rep
 
 ## 00 — Foundation (not one of the 15 assessments)
 Branch: `chore/00-project-setup`  
-Status: NOT STARTED  
-PR: —
+Status: PR OPEN (local verification complete; PR #1 open, CI fix pushed for re-verification)  
+PR: https://github.com/MayankAgrawal2005/FinCore/pull/1 (`chore/00-project-setup` -> `main`)
 
-- [ ] Copy REQUIREMENTS.md, AGENTS.md and PROGRESS.md into project root.
+- [x] Copy REQUIREMENTS.md, AGENTS.md and PROGRESS.md into project root.
 - [ ] Confirm cohort AI policy and repository instructions.
-- [ ] Verify installed Node/npm, Python, Git and Docker/Compose; record versions.
-- [ ] Initialize Git main with instructions and safe gitignore; create empty GitHub repo and push bootstrap commit.
-- [ ] Create setup branch; scaffold npm workspaces, Next.js, Express and FastAPI; create Python venv and dependency manifests.
-- [ ] Configure `.env.example`, ignore secrets and provide environment validation.
-- [ ] Create Supabase development project; configure server-only verified TLS connection, connectivity check and migration tooling; verify `SELECT 1`.
-- [ ] Start Redis; provide separate local PostgreSQL test configuration; check isolation from cloud DB.
-- [ ] Add health/readiness endpoints, basic tests and service-status page; verify all services locally.
-- [ ] Add minimal PR CI and README with exact PowerShell commands, actual version details and configuration instructions.
-- [ ] Inspect diff and test output; create actual setup commits; push branch and open PR.
+- [x] Verify installed Node/npm, Python, Git and Docker/Compose; record versions. (Node v22.18.0, npm 10.9.3, Python 3.11.8, pip 24.0, Git 2.41.0.windows.3, Docker 29.10.1, Docker Compose v5.8.1.)
+- [x] Initialize Git main with instructions and safe gitignore; create empty GitHub repo and push bootstrap commit. (`main` `e48044e` pushed to `https://github.com/MayankAgrawal2005/FinCore.git`.)
+- [x] Create setup branch; scaffold npm workspaces, Next.js, Express and FastAPI; create Python venv and dependency manifests.
+- [x] Configure `.env.example`, ignore secrets and provide environment validation.
+- [x] Create Supabase development project; configure server-only verified TLS connection, connectivity check and migration tooling; verify `SELECT 1`. (`npm run db:check` -> `SELECT 1 -> 1`.)
+- [x] Start Redis; provide separate local PostgreSQL test configuration; check isolation from cloud DB. (`fincore-redis` healthy on `127.0.0.1:6379`, `fincore-postgres-test` healthy on `127.0.0.1:5433`, `npm run db:check:test` -> `SELECT 1 -> 1`.)
+- [x] Add health/readiness endpoints, basic tests and service-status page; verify all services locally. (`http://localhost:3000`, `5000/health`, `5000/ready` HTTP 200, `8000/health`, `8000/ready` verified.)
+- [x] Add minimal PR CI and README with exact PowerShell commands, actual version details and configuration instructions.
+- [x] Inspect diff and test output; create actual setup commits; push branch and open PR. (`https://github.com/MayankAgrawal2005/FinCore/pull/1` opened.)
 - [ ] Configure branch protection/review where supported; merge setup PR and sync local main.
+
+### Phase 00 Security Verification
+- **Git & tracked secret scan:** Scanned all commits in Git history (`git rev-list --all`) and tracked files; `0` non-placeholder credential, JWT secret, or private-key hits. Only `.env.example` templates are tracked; real `.env` files and `certs/` remain gitignored.
+- **Python (`pip-audit`):** Initial scan found vulnerabilities in `starlette 0.45.3`, `pytest 8.3.4`, `pip 24.0`, and `setuptools 65.5.0`. Upgraded `fastapi==0.165.1` (`starlette 1.10.0`), `pytest==9.2.0`, `pytest-cov==7.1.0` in `apps/analytics/requirements.txt`, and `pip 26.3` / `setuptools 84.2.1` inside `.venv`. Re-ran `pip-audit` on both `requirements.txt` and `.venv`: `No known vulnerabilities found`.
+- **Node (`npm audit`):** Upgraded `bcrypt` to `^6.0.0`, removing `@mapbox/node-pre-gyp` and resolving the critical `tar` vulnerability. Remaining `9` advisories (`3` moderate, `4` high, `2` critical across `npm audit`; `6` across `npm audit --omit=dev`) require breaking major upgrades not forced in Phase 00:
+  - `vitest` / `tinypool` / `@vitest/mocker` (dev-only test runner; fix requires `vitest@5.1.2`)
+  - `next` / `postcss` (already on latest `15.5.29`; fix requires `next@16.5.0`)
+  - `zod` (`3.24.2`; fix requires `zod@4.6.7`)
+  - `node-pg-migrate` / `glob` / `minimatch` (migration CLI/runner; fix requires `node-pg-migrate@9.0.1`)
+
+### Phase 00 CI Fix (`PR Checks` Run `47173760821`)
+- **Failure observed:** In GitHub Actions `PR Checks` (`Python Analytics Service` job), `pytest -v` failed with `ModuleNotFoundError: No module named 'app'` at `apps/analytics/tests/test_health.py` (`from app.main import app`), while `Node Workspaces (Frontend & Backend)` passed.
+- **Root cause:** `apps/analytics/app/__init__.py` and `apps/analytics/app/main.py` were present and tracked, but invoking the `pytest -v` console script directly does not prepend the `apps/analytics` working directory to `sys.path`.
+- **Fix applied:** Updated [.github/workflows/pr-checks.yml](.github/workflows/pr-checks.yml) to run `python -m pytest -v` with `working-directory: apps/analytics`, matching local `scripts/analytics.mjs` execution. Verified locally (`2 passed in 0.72s`).
+- **Separate warning noted:** `starlette 1.10.0` emits a non-fatal `StarletteDeprecationWarning` when `TestClient` uses `httpx` instead of `httpx2`; left dependencies unchanged intentionally.
 
 ## 15 mandatory assessments — sequential branches
 All rows start NOT STARTED. Branch names are agreed workflow choices, not handbook wording. Objective summaries below are tracking aids; full criteria are in REQUIREMENTS.md. Earlier real prerequisites are allowed only as described in AGENTS.md.
@@ -103,7 +118,7 @@ Next action:
 - [ ] No secrets or real financial data; learner prepared for technical review and small requested changes.
 
 ## Current blockers / decisions
-- Repository URL, GitHub plan/reviewer, local tool versions, Supabase credentials and connection method: not yet verified.
+- Local tool versions verified (Node v22.18.0, npm 10.9.3, Python 3.11.8, pip 24.0, Git 2.41.0.windows.3, Docker 29.10.1, Docker Compose v5.8.1).
+- GitHub remote configured (`https://github.com/MayankAgrawal2005/FinCore.git`); opening/merging the Phase 00 PR (`chore/00-project-setup` -> `main`) and configuring branch protection remain pending user action.
 - Hosting provider/domain, sandbox accounts and staging setup: later decisions.
 - Assessment 01 depends on a minimal functional backend; full dedicated API/database/auth assessments follow. No fake frontend-only completion.
-- No real evidence exists yet. Do not manufacture it.
