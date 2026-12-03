@@ -40,6 +40,7 @@ const envSchema = z
     DATABASE_URL: z.preprocess(emptyToUndefined, z.string().url().optional()),
     TEST_DATABASE_URL: z.preprocess(emptyToUndefined, z.string().url().optional()),
     DATABASE_SSL_MODE: z.enum(["disable", "require", "verify-ca", "verify-full"]).default("verify-full"),
+    TEST_DATABASE_SSL_MODE: z.enum(["disable", "require", "verify-ca", "verify-full"]).default("disable"),
     DATABASE_SSL_CA_PATH: z.preprocess(emptyToUndefined, z.string().optional()),
     REDIS_URL: z.string().url().default("redis://localhost:6379"),
     JWT_ACCESS_SECRET: z.preprocess(emptyToUndefined, z.string().min(32).optional()),

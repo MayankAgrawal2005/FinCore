@@ -24,6 +24,7 @@
     "test:backend": "npm run test --workspace=@fincore/backend",
     "test:analytics": "node scripts/analytics.mjs test",
     "db:check": "npm run db:check --workspace=@fincore/backend",
+    "db:check:test": "npm run db:check --workspace=@fincore/backend -- --test-db",
     "db:migrate": "npm run db:migrate --workspace=@fincore/backend",
     "db:migrate:down": "npm run db:migrate:down --workspace=@fincore/backend",
     "infra:up": "docker compose up -d",

@@ -4,7 +4,7 @@ services:
     container_name: fincore-redis
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - fincore_redis_data:/data
@@ -25,7 +25,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_TEST_PASSWORD:-fincore_test_password}
       POSTGRES_DB: ${POSTGRES_TEST_DB:-fincore_test}
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - fincore_postgres_test_data:/var/lib/postgresql/data
     healthcheck:

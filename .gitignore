@@ -36,6 +36,7 @@ next-env.d.ts
 *.pfx
 *.jks
 *.keystore
+certs/
 secrets/
 credentials/
 *service-account*.json

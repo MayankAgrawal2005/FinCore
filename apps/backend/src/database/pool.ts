@@ -16,9 +16,22 @@ export function resolveDatabaseConnectionString(useTestDb = env.NODE_ENV === "te
   return env.DATABASE_URL;
 }
 
-export function buildTlsConfig(useTestDb = env.NODE_ENV === "test"): false | ConnectionOptions {
-  if (useTestDb && env.DATABASE_SSL_MODE === "disable") {
+function isLocalHostname(connectionString?: string): boolean {
+  if (!connectionString) return false;
+  try {
+    const parsed = new URL(connectionString);
+    return parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1" || parsed.hostname === "::1";
+  } catch {
     return false;
+  }
+}
+
+export function buildTlsConfig(useTestDb = env.NODE_ENV === "test"): false | ConnectionOptions {
+  if (useTestDb) {
+    if (env.TEST_DATABASE_SSL_MODE === "disable" && isLocalHostname(env.TEST_DATABASE_URL)) {
+      return false;
+    }
+    return { rejectUnauthorized: true };
   }
 
   if (env.DATABASE_SSL_MODE === "disable") {
