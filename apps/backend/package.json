@@ -16,7 +16,7 @@
     "db:migrate:down": "tsx src/database/migrate.ts down"
   },
   "dependencies": {
-    "bcrypt": "^5.1.1",
+    "bcrypt": "^6.0.0",
     "bullmq": "^5.41.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
