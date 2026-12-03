@@ -1,0 +1,58 @@
+name: PR Checks
+
+on:
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  node-services:
+    name: Node Workspaces (Frontend & Backend)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run lint
+        run: npm run lint
+
+      - name: Run typecheck
+        run: npm run typecheck
+
+      - name: Run frontend and backend tests
+        run: npm run test:backend && npm run test:frontend
+
+      - name: Build workspaces
+        run: npm run build
+
+  python-analytics:
+    name: Python Analytics Service
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: apps/analytics/requirements.txt
+
+      - name: Install Python dependencies
+        run: pip install -r apps/analytics/requirements.txt
+
+      - name: Run pytest
+        working-directory: apps/analytics
+        run: pytest -v
