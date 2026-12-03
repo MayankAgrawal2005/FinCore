@@ -12,8 +12,8 @@ Initial state: planning documents prepared only. No project scaffold, GitHub rep
 
 ## 00 — Foundation (not one of the 15 assessments)
 Branch: `chore/00-project-setup`  
-Status: VERIFIED (local services, Docker localhost containers, Supabase SELECT 1, tests, and builds verified; GitHub PR creation/merge pending)  
-PR: Pending creation on GitHub (`chore/00-project-setup` -> `main`)
+Status: PR OPEN (local verification complete; PR #1 open, CI fix pushed for re-verification)  
+PR: https://github.com/MayankAgrawal2005/FinCore/pull/1 (`chore/00-project-setup` -> `main`)
 
 - [x] Copy REQUIREMENTS.md, AGENTS.md and PROGRESS.md into project root.
 - [ ] Confirm cohort AI policy and repository instructions.
@@ -25,7 +25,7 @@ PR: Pending creation on GitHub (`chore/00-project-setup` -> `main`)
 - [x] Start Redis; provide separate local PostgreSQL test configuration; check isolation from cloud DB. (`fincore-redis` healthy on `127.0.0.1:6379`, `fincore-postgres-test` healthy on `127.0.0.1:5433`, `npm run db:check:test` -> `SELECT 1 -> 1`.)
 - [x] Add health/readiness endpoints, basic tests and service-status page; verify all services locally. (`http://localhost:3000`, `5000/health`, `5000/ready` HTTP 200, `8000/health`, `8000/ready` verified.)
 - [x] Add minimal PR CI and README with exact PowerShell commands, actual version details and configuration instructions.
-- [ ] Inspect diff and test output; create actual setup commits; push branch and open PR. (Commits pushed to `origin/chore/00-project-setup`; PR not opened on GitHub yet.)
+- [x] Inspect diff and test output; create actual setup commits; push branch and open PR. (`https://github.com/MayankAgrawal2005/FinCore/pull/1` opened.)
 - [ ] Configure branch protection/review where supported; merge setup PR and sync local main.
 
 ### Phase 00 Security Verification
@@ -36,6 +36,12 @@ PR: Pending creation on GitHub (`chore/00-project-setup` -> `main`)
   - `next` / `postcss` (already on latest `15.5.29`; fix requires `next@16.5.0`)
   - `zod` (`3.24.2`; fix requires `zod@4.6.7`)
   - `node-pg-migrate` / `glob` / `minimatch` (migration CLI/runner; fix requires `node-pg-migrate@9.0.1`)
+
+### Phase 00 CI Fix (`PR Checks` Run `47173760821`)
+- **Failure observed:** In GitHub Actions `PR Checks` (`Python Analytics Service` job), `pytest -v` failed with `ModuleNotFoundError: No module named 'app'` at `apps/analytics/tests/test_health.py` (`from app.main import app`), while `Node Workspaces (Frontend & Backend)` passed.
+- **Root cause:** `apps/analytics/app/__init__.py` and `apps/analytics/app/main.py` were present and tracked, but invoking the `pytest -v` console script directly does not prepend the `apps/analytics` working directory to `sys.path`.
+- **Fix applied:** Updated [.github/workflows/pr-checks.yml](.github/workflows/pr-checks.yml) to run `python -m pytest -v` with `working-directory: apps/analytics`, matching local `scripts/analytics.mjs` execution. Verified locally (`2 passed in 0.72s`).
+- **Separate warning noted:** `starlette 1.10.0` emits a non-fatal `StarletteDeprecationWarning` when `TestClient` uses `httpx` instead of `httpx2`; left dependencies unchanged intentionally.
 
 ## 15 mandatory assessments — sequential branches
 All rows start NOT STARTED. Branch names are agreed workflow choices, not handbook wording. Objective summaries below are tracking aids; full criteria are in REQUIREMENTS.md. Earlier real prerequisites are allowed only as described in AGENTS.md.

@@ -55,4 +55,4 @@ jobs:
 
       - name: Run pytest
         working-directory: apps/analytics
-        run: pytest -v
+        run: python -m pytest -v
