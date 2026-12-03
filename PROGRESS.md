@@ -28,6 +28,15 @@ PR: Pending creation on GitHub (`chore/00-project-setup` -> `main`)
 - [ ] Inspect diff and test output; create actual setup commits; push branch and open PR. (Commits pushed to `origin/chore/00-project-setup`; PR not opened on GitHub yet.)
 - [ ] Configure branch protection/review where supported; merge setup PR and sync local main.
 
+### Phase 00 Security Verification
+- **Git & tracked secret scan:** Scanned all commits in Git history (`git rev-list --all`) and tracked files; `0` non-placeholder credential, JWT secret, or private-key hits. Only `.env.example` templates are tracked; real `.env` files and `certs/` remain gitignored.
+- **Python (`pip-audit`):** Initial scan found vulnerabilities in `starlette 0.45.3`, `pytest 8.3.4`, `pip 24.0`, and `setuptools 65.5.0`. Upgraded `fastapi==0.165.1` (`starlette 1.10.0`), `pytest==9.2.0`, `pytest-cov==7.1.0` in `apps/analytics/requirements.txt`, and `pip 26.3` / `setuptools 84.2.1` inside `.venv`. Re-ran `pip-audit` on both `requirements.txt` and `.venv`: `No known vulnerabilities found`.
+- **Node (`npm audit`):** Upgraded `bcrypt` to `^6.0.0`, removing `@mapbox/node-pre-gyp` and resolving the critical `tar` vulnerability. Remaining `9` advisories (`3` moderate, `4` high, `2` critical across `npm audit`; `6` across `npm audit --omit=dev`) require breaking major upgrades not forced in Phase 00:
+  - `vitest` / `tinypool` / `@vitest/mocker` (dev-only test runner; fix requires `vitest@5.1.2`)
+  - `next` / `postcss` (already on latest `15.5.29`; fix requires `next@16.5.0`)
+  - `zod` (`3.24.2`; fix requires `zod@4.6.7`)
+  - `node-pg-migrate` / `glob` / `minimatch` (migration CLI/runner; fix requires `node-pg-migrate@9.0.1`)
+
 ## 15 mandatory assessments — sequential branches
 All rows start NOT STARTED. Branch names are agreed workflow choices, not handbook wording. Objective summaries below are tracking aids; full criteria are in REQUIREMENTS.md. Earlier real prerequisites are allowed only as described in AGENTS.md.
 
