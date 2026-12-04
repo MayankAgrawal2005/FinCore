@@ -189,8 +189,8 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ## 11. Health & Documentation URLs
 
 - Frontend landing / login / register: `http://localhost:3000`, `/login`, `/register`, `/status`
-- Customer portal: `/customer`, `/customer/wallet`, `/customer/beneficiaries`, `/customer/send`, `/customer/transactions`, `/customer/disputes`
-- Operations portal (staff roles): `/operations`, `/operations/transactions`, `/operations/disputes`, `/operations/reports`
+- Customer portal: `/customer`, `/customer/wallet`, `/customer/beneficiaries`, `/customer/send`, `/customer/transactions`, `/customer/statements`, `/customer/payment-intents`, `/customer/disputes`
+- Operations portal (staff roles): `/operations`, `/operations/transactions` (with `finance_admin` refund/reversal controls), `/operations/adjustments`, `/operations/disputes`, `/operations/reports`
 - Backend liveness: `http://localhost:5000/health`
 - Backend readiness (PostgreSQL, Redis, Analytics): `http://localhost:5000/ready`
 - Backend API v1 metadata: `http://localhost:5000/api/v1`

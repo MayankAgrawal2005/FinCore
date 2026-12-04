@@ -48,8 +48,8 @@ All rows start NOT STARTED. Branch names are agreed workflow choices, not handbo
 
 | No. | Assessment | Branch | Status | PR / evidence |
 |---|---|---|---|---|
-| 01 | Financial customer frontend | `assessment/01-financial-frontend` | VERIFIED | [assessment-01-financial-frontend.md](docs/assessments/assessment-01-financial-frontend.md) • [evidence](docs/evidence/assessment-01/) |
-| 02 | Financial REST APIs | `assessment/02-financial-rest-apis` | NOT STARTED | — |
+| 01 | Financial customer frontend | `assessment/01-financial-frontend` | MERGED | PR #2 • [assessment-01-financial-frontend.md](docs/assessments/assessment-01-financial-frontend.md) • [evidence](docs/evidence/assessment-01/) |
+| 02 | Financial REST APIs | `assessment/02-financial-rest-apis` | VERIFIED | [assessment-02-financial-rest-apis.md](docs/assessments/assessment-02-financial-rest-apis.md) • [evidence](docs/evidence/assessment-02/) |
 | 03 | Double-entry ledger database | `assessment/03-double-entry-ledger` | NOT STARTED | — |
 | 04 | Financial identity and authorization | `assessment/04-identity-authorization` | NOT STARTED | — |
 | 05 | Python financial calculations | `assessment/05-python-calculations` | NOT STARTED | — |
@@ -118,6 +118,41 @@ Next action:
 - [ ] No secrets or real financial data; learner prepared for technical review and small requested changes.
 
 ## Current blockers / decisions
-- Assessment 01 is implemented and verified locally (tests, builds, migrations, seed, Playwright E2E, and 14 browser screenshots); PR creation/CI run/merge for `assessment/01-financial-frontend` pending push & user review.
-- Assessments 02 through 15 remain `NOT STARTED` and will proceed sequentially after Assessment 01 PR merge and user approval.
+- Assessment 02 (`assessment/02-financial-rest-apis`) is implemented and verified locally (`db:check:test`, `db:check`, `lint`, `typecheck`, `test:frontend` 9/9 files / 13/13 tests, `test:backend` 4/4 files / 16/16 tests, `test:analytics` 2/2 tests, `test:e2e` 3/3 tests, `build`, OpenAPI `/api/openapi.json`, and 5 browser screenshots in `docs/evidence/assessment-02/`); PR creation, CI verification, and merge into `main` are pending user review.
+- Assessments 03 through 15 remain `NOT STARTED` and will proceed sequentially after Assessment 02 PR merge and user approval.
 - Hosting provider/domain, sandbox accounts and staging setup: later decisions.
+
+## Assessment 02 Tracking Log
+```text
+Assessment: 02 — Financial REST APIs
+Branch: assessment/02-financial-rest-apis
+Status: VERIFIED (PR pending push/user review)
+Started / verified date: 2026-12-04
+Requirement checklist and implementation:
+  - Migration 002_assessment_02_financial_apis.sql (transactions type expansion + payment_intents, refunds, reversals tables) verified up/down/up on TEST_DATABASE_URL and applied up on Supabase.
+  - Added GET /api/v1/accounts/me, GET /api/v1/wallets, GET /api/v1/wallets/:id, GET /api/v1/beneficiaries/:id, GET /api/v1/disputes/:id, transactionType/date-range filters on GET /api/v1/transactions, and eligibility fields on GET /api/v1/operations/transactions.
+  - Implemented /api/v1/payment-intents (pending intent lifecycle, actor-scoped idempotency, ownership, cancel transition, no wallet balance credit), /api/v1/refunds and /api/v1/transactions/:id/reverse + /api/v1/reversals (finance_admin-only, deterministic account locking, balanced double-entry postings, over-refund/reversal guards), and /api/v1/statements + /api/v1/statements/export (BigInt running balances, CSV formula neutralization).
+  - Updated error-handler (400 INVALID_JSON) with requestIdMiddleware ordered before express.json(), and updated OpenAPI 0.2.0 specification (/api/openapi.json, /api/docs).
+  - Added customer UI (/customer/statements, /customer/payment-intents) and Finance Admin confirmation dialogs + adjustments history (/operations/transactions, /operations/adjustments).
+Changed files:
+  - database/migrations/002_assessment_02_financial_apis.sql
+  - apps/backend/src/app.ts, config/openapi.ts, middleware/error-handler.ts, vitest.config.ts
+  - apps/backend/src/modules/{customer,beneficiaries,transactions,disputes,operations,payment-intents,refunds,reversals,statements}/*
+  - apps/frontend/src/app/customer/{layout.tsx,statements/*,payment-intents/*}
+  - apps/frontend/src/app/operations/{layout.tsx,transactions/*,adjustments/page.tsx}
+  - apps/backend/tests/assessment02.integration.test.ts, tests/e2e/assessment02-apis.spec.ts
+  - README.md, PROGRESS.md, docs/assessments/assessment-02-financial-rest-apis.md, docs/evidence/assessment-02/*
+Test commands and actual results:
+  - npm run db:check:test -> SELECT 1 -> 1 (50 ms); npm run db:check -> SELECT 1 -> 1 (1075 ms)
+  - npm run lint -> PASS; npm run typecheck -> PASS; npm run build -> PASS (frontend 20/20 pages + backend tsc)
+  - npm run test:frontend -> 9 files passed, 13 tests passed
+  - npm run test:backend -> 4 files passed, 16 tests passed (isolated TEST_DATABASE_URL)
+  - npm run test:analytics -> 2 passed (0.80s)
+  - npm run test:e2e --workspace=@fincore/frontend -- --workers=1 -> 3 passed (30.6s on ports 3050/5050 against TEST_DATABASE_URL)
+Evidence paths / CI URL: docs/assessments/assessment-02-financial-rest-apis.md, docs/evidence/assessment-02/
+Commit IDs: Pending commit on assessment/02-financial-rest-apis
+PR URL / review status: Pending PR creation into main
+Merge verified: No
+Known limitations / blockers: Payment intents stay in pending state (stripe_sandbox_pending) without wallet credit until Assessment 08 provider/webhook integration.
+Next action: Push assessment/02-financial-rest-apis and open PR for user review before Assessment 03.
+```
