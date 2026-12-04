@@ -1,4 +1,20 @@
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
+export function resolveApiBaseUrl(
+  configured = process.env.NEXT_PUBLIC_API_URL,
+  nodeEnv = process.env.NODE_ENV
+): string {
+  const trimmed = configured?.trim();
+  if (trimmed !== undefined) {
+    return trimmed.replace(/\/$/, "");
+  }
+  // In production builds without NEXT_PUBLIC_API_URL, use same-origin relative paths
+  // proxied by Next.js rewrites so localhost URLs never leak and auth cookies stay first-party.
+  if (nodeEnv === "production") {
+    return "";
+  }
+  return "http://localhost:5000";
+}
+
+export const API_BASE_URL = resolveApiBaseUrl();
 
 let memoryCsrfToken: string | null = null;
 

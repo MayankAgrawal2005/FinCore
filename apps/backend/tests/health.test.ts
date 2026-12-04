@@ -1,6 +1,8 @@
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
+import { loadEnv } from "../src/config/env.js";
+import { buildBullRedisConnection } from "../src/workers/queue.js";
 
 describe("Backend health and readiness endpoints", () => {
   it("GET /health returns 200 and attaches x-request-id", async () => {
@@ -63,5 +65,43 @@ describe("Backend health and readiness endpoints", () => {
       code: "NOT_FOUND",
     });
     expect(res.body.error.requestId).toBeTruthy();
+  });
+
+  it("sets non-cacheable headers on API and readiness responses", async () => {
+    const app = createApp();
+    const res = await request(app).get("/api/v1");
+
+    expect(res.status).toBe(200);
+    expect(res.headers["cache-control"]).toContain("no-store");
+    expect(res.headers["cache-control"]).toContain("private");
+  });
+
+  it("rejects wildcard CORS origins and parses TLS rediss:// URLs for BullMQ", () => {
+    expect(() =>
+      loadEnv({
+        ...process.env,
+        NODE_ENV: "test",
+        CORS_ALLOWED_ORIGINS: "*",
+      })
+    ).toThrow(/Wildcard CORS origin/);
+
+    const tlsConn = buildBullRedisConnection("rediss://default:secret_token@demo.upstash.io:6380/2") as {
+      host: string;
+      port: number;
+      username?: string;
+      password?: string;
+      db?: number;
+      tls?: { rejectUnauthorized: boolean };
+      maxRetriesPerRequest: null;
+      enableReadyCheck: boolean;
+    };
+    expect(tlsConn.host).toBe("demo.upstash.io");
+    expect(tlsConn.port).toBe(6380);
+    expect(tlsConn.username).toBe("default");
+    expect(tlsConn.password).toBe("secret_token");
+    expect(tlsConn.db).toBe(2);
+    expect(tlsConn.tls).toEqual({ rejectUnauthorized: true });
+    expect(tlsConn.maxRetriesPerRequest).toBeNull();
+    expect(tlsConn.enableReadyCheck).toBe(false);
   });
 });

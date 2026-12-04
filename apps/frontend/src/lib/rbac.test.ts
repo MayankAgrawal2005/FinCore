@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { resolveApiBaseUrl } from "./api";
 import { parsePercentageToBps } from "./money";
 import { getPermissions, getRoleConfig, ROLE_CONFIG, ROLE_PERMISSIONS } from "./rbac";
 
@@ -62,5 +63,14 @@ describe("Frontend RBAC Role Matrix", () => {
     expect(parsePercentageToBps("1.255")).toBeNull();
     expect(parsePercentageToBps("50.01")).toBeNull();
     expect(parsePercentageToBps("-1")).toBeNull();
+  });
+
+  it("never falls back to localhost in production builds without NEXT_PUBLIC_API_URL", () => {
+    expect(resolveApiBaseUrl(undefined, "production")).toBe("");
+    expect(resolveApiBaseUrl("", "production")).toBe("");
+    expect(resolveApiBaseUrl("https://fincore-api.onrender.com/", "production")).toBe(
+      "https://fincore-api.onrender.com"
+    );
+    expect(resolveApiBaseUrl(undefined, "development")).toBe("http://localhost:5000");
   });
 });

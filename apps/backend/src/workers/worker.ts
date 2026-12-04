@@ -1,12 +1,11 @@
 import { Worker } from "bullmq";
-import { env } from "../config/env.js";
 import { closeDatabasePool, getDatabasePool, withTransaction } from "../database/pool.js";
 import {
   type NotificationPayload,
   processNotificationDelivery,
 } from "../modules/notifications/notifications.service.js";
 import { logger } from "../utils/logger.js";
-import { closeRedisAndQueues } from "./queue.js";
+import { buildBullRedisConnection, closeRedisAndQueues } from "./queue.js";
 
 export async function expireOverdueHolds(): Promise<number> {
   const pool = getDatabasePool();
@@ -43,7 +42,64 @@ export async function expireOverdueHolds(): Promise<number> {
   });
 }
 
+export async function recoverPendingNotifications(): Promise<number> {
+  const pool = getDatabasePool();
+  if (!pool) return 0;
+
+  // Claim queued jobs untouched for >= 30s (e.g. after Redis wipe or container wake)
+  // without holding row locks across outbound Mailtrap/Twilio HTTP calls.
+  const claimed = await withTransaction(async (client) => {
+    const res = await client.query<{
+      id: string;
+      channel: "email" | "sms";
+      recipient: string;
+      event_type: string;
+      entity_id: string | null;
+      idempotency_key: string;
+      payload: { subject?: string | null; message?: string };
+    }>(
+      `WITH stale AS (
+         SELECT id
+         FROM fincore.notification_jobs
+         WHERE status = 'queued'
+           AND attempts < 3
+           AND updated_at <= NOW() - INTERVAL '30 seconds'
+         ORDER BY created_at ASC
+         LIMIT 10
+         FOR UPDATE SKIP LOCKED
+       )
+       UPDATE fincore.notification_jobs nj
+       SET updated_at = NOW()
+       FROM stale
+       WHERE nj.id = stale.id
+       RETURNING nj.id, nj.channel, nj.recipient, nj.event_type, nj.entity_id, nj.idempotency_key, nj.payload`
+    );
+    return res.rows;
+  });
+
+  for (const row of claimed) {
+    await processNotificationDelivery({
+      jobRecordId: row.id,
+      channel: row.channel,
+      recipient: row.recipient,
+      eventType: row.event_type,
+      entityId: row.entity_id ?? undefined,
+      idempotencyKey: row.idempotency_key,
+      subject: row.payload?.subject ?? undefined,
+      message: row.payload?.message ?? `FinCore Notice: ${row.event_type}`,
+    }).catch((err) => {
+      logger.warn(
+        { jobRecordId: row.id, err: err instanceof Error ? err.message : "unknown" },
+        "Pending notification recovery error"
+      );
+    });
+  }
+
+  return claimed.length;
+}
+
 function startWorkerProcess(): void {
+  const connection = buildBullRedisConnection();
   const worker = new Worker<NotificationPayload & { jobRecordId?: string }>(
     "fincore-notifications",
     async (job) => {
@@ -54,10 +110,7 @@ function startWorkerProcess(): void {
       return result;
     },
     {
-      connection: {
-        url: env.REDIS_URL,
-        maxRetriesPerRequest: null,
-      },
+      connection,
       concurrency: 5,
     }
   );
@@ -70,8 +123,12 @@ function startWorkerProcess(): void {
     logger.error({ jobId: job?.id, err: err.message }, "Background notification job failed");
   });
 
-  const holdTimer = setInterval(() => {
-    void expireOverdueHolds()
+  worker.on("error", (err) => {
+    logger.warn({ err: err.message }, "BullMQ worker connection warning");
+  });
+
+  async function runMaintenanceSweeps(): Promise<void> {
+    await expireOverdueHolds()
       .then((count) => {
         if (count > 0) {
           logger.info({ expiredCount: count }, "Expired overdue active holds");
@@ -80,13 +137,32 @@ function startWorkerProcess(): void {
       .catch((err) => {
         logger.warn({ err: err instanceof Error ? err.message : "unknown" }, "Hold expiration sweep error");
       });
+
+    await recoverPendingNotifications()
+      .then((count) => {
+        if (count > 0) {
+          logger.info({ recoveredCount: count }, "Recovered pending notification jobs from PostgreSQL");
+        }
+      })
+      .catch((err) => {
+        logger.warn({ err: err instanceof Error ? err.message : "unknown" }, "Notification recovery sweep error");
+      });
+  }
+
+  const startupTimer = setTimeout(() => {
+    void runMaintenanceSweeps();
+  }, 5_000).unref();
+
+  const sweepTimer = setInterval(() => {
+    void runMaintenanceSweeps();
   }, 60_000).unref();
 
   let shuttingDown = false;
   async function shutdown(signal: string): Promise<void> {
     if (shuttingDown) return;
     shuttingDown = true;
-    clearInterval(holdTimer);
+    clearTimeout(startupTimer);
+    clearInterval(sweepTimer);
     logger.info({ signal }, "Shutting down FinCore worker gracefully");
     await Promise.allSettled([worker.close(), closeRedisAndQueues(), closeDatabasePool()]);
     process.exit(0);
@@ -95,7 +171,7 @@ function startWorkerProcess(): void {
   process.on("SIGINT", () => void shutdown("SIGINT"));
   process.on("SIGTERM", () => void shutdown("SIGTERM"));
 
-  logger.info("FinCore BullMQ worker started (fincore-notifications + hold expiration)");
+  logger.info("FinCore BullMQ worker started (fincore-notifications + hold expiration + PG recovery)");
 }
 
 if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith("worker.ts") || process.argv[1]?.endsWith("worker.js")) {

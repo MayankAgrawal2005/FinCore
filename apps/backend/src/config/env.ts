@@ -34,6 +34,8 @@ const envSchema = z
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
     PORT: z.coerce.number().int().min(1).max(65535).default(5000),
     FRONTEND_URL: z.string().url().default("http://localhost:3000"),
+    CORS_ALLOWED_ORIGINS: z.preprocess(emptyToUndefined, z.string().optional()),
+    TRUST_PROXY: z.preprocess(emptyToUndefined, z.string().optional()),
     BACKEND_URL: z.string().url().default("http://localhost:5000"),
     ANALYTICS_SERVICE_URL: z.string().url().default("http://localhost:8000"),
     ANALYTICS_TIMEOUT_MS: z.coerce.number().int().min(100).max(30000).default(3000),
@@ -78,6 +80,18 @@ const envSchema = z
         code: z.ZodIssueCode.custom,
         path: ["STRIPE_SECRET_KEY"],
         message: "Live payment keys (sk_live_/rk_live_) are strictly prohibited in FinCore",
+      });
+    }
+    if (
+      data.CORS_ALLOWED_ORIGINS &&
+      data.CORS_ALLOWED_ORIGINS.split(",")
+        .map((v) => v.trim())
+        .some((v) => v === "*")
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["CORS_ALLOWED_ORIGINS"],
+        message: "Wildcard CORS origin (*) is forbidden in FinCore",
       });
     }
     if (data.NODE_ENV === "production") {
