@@ -47,9 +47,27 @@ const envSchema = z
     JWT_REFRESH_SECRET: z.preprocess(emptyToUndefined, z.string().min(32).optional()),
     JWT_ACCESS_EXPIRES_IN: z.string().default("1h"),
     DEMO_USER_PASSWORD: z.preprocess(emptyToUndefined, z.string().min(8).optional()),
+    STRIPE_SECRET_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
+    STRIPE_WEBHOOK_SECRET: z.preprocess(emptyToUndefined, z.string().optional()),
+    MAILTRAP_API_TOKEN: z.preprocess(emptyToUndefined, z.string().optional()),
+    MAILTRAP_INBOX_ID: z.preprocess(emptyToUndefined, z.string().optional()),
+    MAILTRAP_SENDER_EMAIL: z.preprocess(emptyToUndefined, z.string().email().optional()),
+    TWILIO_ACCOUNT_SID: z.preprocess(emptyToUndefined, z.string().optional()),
+    TWILIO_AUTH_TOKEN: z.preprocess(emptyToUndefined, z.string().optional()),
+    TWILIO_FROM_NUMBER: z.preprocess(emptyToUndefined, z.string().optional()),
     LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   })
   .superRefine((data, ctx) => {
+    if (
+      data.STRIPE_SECRET_KEY &&
+      (data.STRIPE_SECRET_KEY.startsWith("sk_live_") || data.STRIPE_SECRET_KEY.startsWith("rk_live_"))
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["STRIPE_SECRET_KEY"],
+        message: "Live payment keys (sk_live_/rk_live_) are strictly prohibited in FinCore",
+      });
+    }
     if (data.NODE_ENV === "production") {
       if (!data.DATABASE_URL) {
         ctx.addIssue({

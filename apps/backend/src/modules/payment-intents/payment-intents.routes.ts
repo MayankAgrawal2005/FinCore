@@ -2,9 +2,10 @@ import crypto from "node:crypto";
 import { Router } from "express";
 import { z } from "zod";
 import { getDatabasePool, withTransaction } from "../../database/pool.js";
-import { requireAuth, requireCsrf, STAFF_ROLES } from "../../middleware/auth.js";
+import { requireAuth, requireCsrf, requireRoles, STAFF_ROLES } from "../../middleware/auth.js";
 import { AppError } from "../../utils/errors.js";
 import { parsePositivePaise } from "../../utils/money.js";
+import { reconcileProviderPayments } from "../payments/payments.service.js";
 
 const createPaymentIntentSchema = z
   .object({
@@ -236,6 +237,19 @@ export function createPaymentIntentsRouter(): Router {
       next(error);
     }
   });
+
+  router.get(
+    "/reconcile",
+    requireRoles("operations_analyst", "finance_admin", "platform_admin"),
+    async (_req, res, next) => {
+      try {
+        const result = await reconcileProviderPayments();
+        res.status(200).json(result);
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
 
   router.get("/:id", async (req, res, next) => {
     try {
