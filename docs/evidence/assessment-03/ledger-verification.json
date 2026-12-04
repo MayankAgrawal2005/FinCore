@@ -1,0 +1,612 @@
+{
+  "generatedAt": "2026-12-04T06:16:34.992Z",
+  "targetDatabase": "TEST_DATABASE_URL (localhost:5433)",
+  "reconciliation": {
+    "simulatedPlatform": true,
+    "isBalanced": true,
+    "totalDebitsPaise": "4260000",
+    "totalCreditsPaise": "4260000",
+    "globalLedgerMatches": true,
+    "accountCount": 4,
+    "mismatchCount": 0,
+    "accounts": [
+      {
+        "accountId": "497ad217-a8c5-43e0-9bdf-7a003b9ee969",
+        "code": "SYSTEM_SIMULATED_FUNDING",
+        "accountType": "system_funding",
+        "normalBalance": "debit",
+        "currency": "INR",
+        "cachedBalancePaise": "4000000",
+        "ledgerDerivedBalancePaise": "4000000",
+        "cachedHeldBalancePaise": "0",
+        "activeHoldsSumPaise": "0",
+        "availableBalancePaise": "4000000",
+        "balanceMatches": true,
+        "holdsMatch": true
+      },
+      {
+        "accountId": "c1a6700e-4809-45f0-a7c5-2d32bf5cfc70",
+        "code": null,
+        "accountType": "customer_wallet",
+        "normalBalance": "credit",
+        "currency": "INR",
+        "cachedBalancePaise": "2240000",
+        "ledgerDerivedBalancePaise": "2240000",
+        "cachedHeldBalancePaise": "0",
+        "activeHoldsSumPaise": "0",
+        "availableBalancePaise": "2240000",
+        "balanceMatches": true,
+        "holdsMatch": true
+      },
+      {
+        "accountId": "ef9252eb-431c-44b0-892a-7cb73f769fde",
+        "code": null,
+        "accountType": "customer_wallet",
+        "normalBalance": "credit",
+        "currency": "INR",
+        "cachedBalancePaise": "1760000",
+        "ledgerDerivedBalancePaise": "1760000",
+        "cachedHeldBalancePaise": "0",
+        "activeHoldsSumPaise": "0",
+        "availableBalancePaise": "1760000",
+        "balanceMatches": true,
+        "holdsMatch": true
+      },
+      {
+        "accountId": "b931f471-2380-4200-b5b7-cb36ed05e635",
+        "code": null,
+        "accountType": "customer_wallet",
+        "normalBalance": "credit",
+        "currency": "INR",
+        "cachedBalancePaise": "0",
+        "ledgerDerivedBalancePaise": "0",
+        "cachedHeldBalancePaise": "0",
+        "activeHoldsSumPaise": "0",
+        "availableBalancePaise": "0",
+        "balanceMatches": true,
+        "holdsMatch": true
+      }
+    ]
+  },
+  "constraints": [
+    {
+      "conname": "accounts_account_type_check",
+      "contype": "c",
+      "table_name": "fincore.accounts"
+    },
+    {
+      "conname": "accounts_code_key",
+      "contype": "u",
+      "table_name": "fincore.accounts"
+    },
+    {
+      "conname": "accounts_currency_check",
+      "contype": "c",
+      "table_name": "fincore.accounts"
+    },
+    {
+      "conname": "accounts_normal_balance_check",
+      "contype": "c",
+      "table_name": "fincore.accounts"
+    },
+    {
+      "conname": "accounts_pkey",
+      "contype": "p",
+      "table_name": "fincore.accounts"
+    },
+    {
+      "conname": "chk_accounts_held_non_negative",
+      "contype": "c",
+      "table_name": "fincore.accounts"
+    },
+    {
+      "conname": "chk_customer_wallet_available_non_negative",
+      "contype": "c",
+      "table_name": "fincore.accounts"
+    },
+    {
+      "conname": "chk_customer_wallet_non_negative",
+      "contype": "c",
+      "table_name": "fincore.accounts"
+    },
+    {
+      "conname": "audit_logs_actor_user_id_fkey",
+      "contype": "f",
+      "table_name": "fincore.audit_logs"
+    },
+    {
+      "conname": "audit_logs_pkey",
+      "contype": "p",
+      "table_name": "fincore.audit_logs"
+    },
+    {
+      "conname": "beneficiaries_owner_user_id_fkey",
+      "contype": "f",
+      "table_name": "fincore.beneficiaries"
+    },
+    {
+      "conname": "beneficiaries_owner_user_id_recipient_wallet_id_key",
+      "contype": "u",
+      "table_name": "fincore.beneficiaries"
+    },
+    {
+      "conname": "beneficiaries_pkey",
+      "contype": "p",
+      "table_name": "fincore.beneficiaries"
+    },
+    {
+      "conname": "beneficiaries_recipient_wallet_id_fkey",
+      "contype": "f",
+      "table_name": "fincore.beneficiaries"
+    },
+    {
+      "conname": "customer_profiles_kyc_status_check",
+      "contype": "c",
+      "table_name": "fincore.customer_profiles"
+    },
+    {
+      "conname": "customer_profiles_pkey",
+      "contype": "p",
+      "table_name": "fincore.customer_profiles"
+    },
+    {
+      "conname": "customer_profiles_user_id_fkey",
+      "contype": "f",
+      "table_name": "fincore.customer_profiles"
+    },
+    {
+      "conname": "customer_profiles_user_id_key",
+      "contype": "u",
+      "table_name": "fincore.customer_profiles"
+    },
+    {
+      "conname": "disputes_dispute_reference_key",
+      "contype": "u",
+      "table_name": "fincore.disputes"
+    },
+    {
+      "conname": "disputes_pkey",
+      "contype": "p",
+      "table_name": "fincore.disputes"
+    },
+    {
+      "conname": "disputes_raised_by_user_id_fkey",
+      "contype": "f",
+      "table_name": "fincore.disputes"
+    },
+    {
+      "conname": "disputes_reviewed_by_user_id_fkey",
+      "contype": "f",
+      "table_name": "fincore.disputes"
+    },
+    {
+      "conname": "disputes_status_check",
+      "contype": "c",
+      "table_name": "fincore.disputes"
+    },
+    {
+      "conname": "disputes_transaction_id_fkey",
+      "contype": "f",
+      "table_name": "fincore.disputes"
+    },
+    {
+      "conname": "disputes_transaction_id_raised_by_user_id_key",
+      "contype": "u",
+      "table_name": "fincore.disputes"
+    },
+    {
+      "conname": "chk_hold_not_self_destination",
+      "contype": "c",
+      "table_name": "fincore.holds"
+    },
+    {
+      "conname": "holds_account_id_fkey",
+      "contype": "f",
+      "table_name": "fincore.holds"
+    },
+    {
+      "conname": "holds_amount_paise_check",
+      "contype": "c",
+      "table_name": "fincore.holds"
+    },
+    {
+      "conname": "holds_capture_transaction_id_fkey",
+      "contype": "f",
+      "table_name": "fincore.holds"
+    },
+    {
+      "conname": "holds_capture_transaction_id_key",
+      "contype": "u",
+      "table_name": "fincore.holds"
+    },
+    {
+      "conname": "holds_currency_check",
+      "contype": "c",
+      "table_name": "fincore.holds"
+    },
+    {
+      "conname": "holds_destination_wallet_id_fkey",
+      "contype": "f",
+      "table_name": "fincore.holds"
+    },
+    {
+      "conname": "holds_hold_reference_key",
+      "contype": "u",
+      "table_name": "fincore.holds"
+    },
+    {
+      "conname": "holds_initiated_by_user_id_fkey",
+      "contype": "f",
+      "table_name": "fincore.holds"
+    },
+    {
+      "conname": "holds_pkey",
+      "contype": "p",
+      "table_name": "fincore.holds"
+    },
+    {
+      "conname": "holds_status_check",
+      "contype": "c",
+      "table_name": "fincore.holds"
+    },
+    {
+      "conname": "holds_wallet_id_fkey",
+      "contype": "f",
+      "table_name": "fincore.holds"
+    },
+    {
+      "conname": "ledger_entries_account_id_fkey",
+      "contype": "f",
+      "table_name": "fincore.ledger_entries"
+    },
+    {
+      "conname": "ledger_entries_amount_paise_check",
+      "contype": "c",
+      "table_name": "fincore.ledger_entries"
+    },
+    {
+      "conname": "ledger_entries_currency_check",
+      "contype": "c",
+      "table_name": "fincore.ledger_entries"
+    },
+    {
+      "conname": "ledger_entries_entry_type_check",
+      "contype": "c",
+      "table_name": "fincore.ledger_entries"
+    },
+    {
+      "conname": "ledger_entries_pkey",
+      "contype": "p",
+      "table_name": "fincore.ledger_entries"
+    },
+    {
+      "conname": "ledger_entries_transaction_id_fkey",
+      "contype": "f",
+      "table_name": "fincore.ledger_entries"
+    },
+    {
+      "conname": "trg_ledger_entries_balanced",
+      "contype": "t",
+      "table_name": "fincore.ledger_entries"
+    },
+    {
+      "conname": "payment_intents_amount_paise_check",
+      "contype": "c",
+      "table_name": "fincore.payment_intents"
+    },
+    {
+      "conname": "payment_intents_currency_check",
+      "contype": "c",
+      "table_name": "fincore.payment_intents"
+    },
+    {
+      "conname": "payment_intents_customer_id_fkey",
+      "contype": "f",
+      "table_name": "fincore.payment_intents"
+    },
+    {
+      "conname": "payment_intents_pkey",
+      "contype": "p",
+      "table_name": "fincore.payment_intents"
+    },
+    {
+      "conname": "payment_intents_reference_key",
+      "contype": "u",
+      "table_name": "fincore.payment_intents"
+    },
+    {
+      "conname": "payment_intents_status_check",
+      "contype": "c",
+      "table_name": "fincore.payment_intents"
+    },
+    {
+      "conname": "payment_intents_wallet_id_fkey",
+      "contype": "f",
+      "table_name": "fincore.payment_intents"
+    },
+    {
+      "conname": "pgmigrations_pkey",
+      "contype": "p",
+      "table_name": "fincore.pgmigrations"
+    },
+    {
+      "conname": "refunds_amount_paise_check",
+      "contype": "c",
+      "table_name": "fincore.refunds"
+    },
+    {
+      "conname": "refunds_currency_check",
+      "contype": "c",
+      "table_name": "fincore.refunds"
+    },
+    {
+      "conname": "refunds_initiated_by_user_id_fkey",
+      "contype": "f",
+      "table_name": "fincore.refunds"
+    },
+    {
+      "conname": "refunds_original_transaction_id_fkey",
+      "contype": "f",
+      "table_name": "fincore.refunds"
+    },
+    {
+      "conname": "refunds_pkey",
+      "contype": "p",
+      "table_name": "fincore.refunds"
+    },
+    {
+      "conname": "refunds_refund_reference_key",
+      "contype": "u",
+      "table_name": "fincore.refunds"
+    },
+    {
+      "conname": "refunds_refund_transaction_id_fkey",
+      "contype": "f",
+      "table_name": "fincore.refunds"
+    },
+    {
+      "conname": "refunds_refund_transaction_id_key",
+      "contype": "u",
+      "table_name": "fincore.refunds"
+    },
+    {
+      "conname": "refunds_status_check",
+      "contype": "c",
+      "table_name": "fincore.refunds"
+    },
+    {
+      "conname": "reversals_amount_paise_check",
+      "contype": "c",
+      "table_name": "fincore.reversals"
+    },
+    {
+      "conname": "reversals_currency_check",
+      "contype": "c",
+      "table_name": "fincore.reversals"
+    },
+    {
+      "conname": "reversals_initiated_by_user_id_fkey",
+      "contype": "f",
+      "table_name": "fincore.reversals"
+    },
+    {
+      "conname": "reversals_original_transaction_id_fkey",
+      "contype": "f",
+      "table_name": "fincore.reversals"
+    },
+    {
+      "conname": "reversals_original_transaction_id_key",
+      "contype": "u",
+      "table_name": "fincore.reversals"
+    },
+    {
+      "conname": "reversals_pkey",
+      "contype": "p",
+      "table_name": "fincore.reversals"
+    },
+    {
+      "conname": "reversals_reversal_reference_key",
+      "contype": "u",
+      "table_name": "fincore.reversals"
+    },
+    {
+      "conname": "reversals_reversal_transaction_id_fkey",
+      "contype": "f",
+      "table_name": "fincore.reversals"
+    },
+    {
+      "conname": "reversals_reversal_transaction_id_key",
+      "contype": "u",
+      "table_name": "fincore.reversals"
+    },
+    {
+      "conname": "reversals_status_check",
+      "contype": "c",
+      "table_name": "fincore.reversals"
+    },
+    {
+      "conname": "chk_settlement_distinct_accounts",
+      "contype": "c",
+      "table_name": "fincore.settlements"
+    },
+    {
+      "conname": "settlements_amount_paise_check",
+      "contype": "c",
+      "table_name": "fincore.settlements"
+    },
+    {
+      "conname": "settlements_currency_check",
+      "contype": "c",
+      "table_name": "fincore.settlements"
+    },
+    {
+      "conname": "settlements_destination_account_id_fkey",
+      "contype": "f",
+      "table_name": "fincore.settlements"
+    },
+    {
+      "conname": "settlements_initiated_by_user_id_fkey",
+      "contype": "f",
+      "table_name": "fincore.settlements"
+    },
+    {
+      "conname": "settlements_pkey",
+      "contype": "p",
+      "table_name": "fincore.settlements"
+    },
+    {
+      "conname": "settlements_settlement_channel_check",
+      "contype": "c",
+      "table_name": "fincore.settlements"
+    },
+    {
+      "conname": "settlements_settlement_reference_key",
+      "contype": "u",
+      "table_name": "fincore.settlements"
+    },
+    {
+      "conname": "settlements_source_account_id_fkey",
+      "contype": "f",
+      "table_name": "fincore.settlements"
+    },
+    {
+      "conname": "settlements_status_check",
+      "contype": "c",
+      "table_name": "fincore.settlements"
+    },
+    {
+      "conname": "settlements_transaction_id_fkey",
+      "contype": "f",
+      "table_name": "fincore.settlements"
+    },
+    {
+      "conname": "settlements_transaction_id_key",
+      "contype": "u",
+      "table_name": "fincore.settlements"
+    },
+    {
+      "conname": "chk_no_self_transfer",
+      "contype": "c",
+      "table_name": "fincore.transactions"
+    },
+    {
+      "conname": "chk_transactions_type",
+      "contype": "c",
+      "table_name": "fincore.transactions"
+    },
+    {
+      "conname": "transactions_amount_paise_check",
+      "contype": "c",
+      "table_name": "fincore.transactions"
+    },
+    {
+      "conname": "transactions_currency_check",
+      "contype": "c",
+      "table_name": "fincore.transactions"
+    },
+    {
+      "conname": "transactions_destination_wallet_id_fkey",
+      "contype": "f",
+      "table_name": "fincore.transactions"
+    },
+    {
+      "conname": "transactions_initiated_by_user_id_fkey",
+      "contype": "f",
+      "table_name": "fincore.transactions"
+    },
+    {
+      "conname": "transactions_pkey",
+      "contype": "p",
+      "table_name": "fincore.transactions"
+    },
+    {
+      "conname": "transactions_reference_key",
+      "contype": "u",
+      "table_name": "fincore.transactions"
+    },
+    {
+      "conname": "transactions_related_transaction_id_fkey",
+      "contype": "f",
+      "table_name": "fincore.transactions"
+    },
+    {
+      "conname": "transactions_source_wallet_id_fkey",
+      "contype": "f",
+      "table_name": "fincore.transactions"
+    },
+    {
+      "conname": "transactions_status_check",
+      "contype": "c",
+      "table_name": "fincore.transactions"
+    },
+    {
+      "conname": "users_email_key",
+      "contype": "u",
+      "table_name": "fincore.users"
+    },
+    {
+      "conname": "users_pkey",
+      "contype": "p",
+      "table_name": "fincore.users"
+    },
+    {
+      "conname": "users_role_check",
+      "contype": "c",
+      "table_name": "fincore.users"
+    },
+    {
+      "conname": "wallets_account_id_fkey",
+      "contype": "f",
+      "table_name": "fincore.wallets"
+    },
+    {
+      "conname": "wallets_account_id_key",
+      "contype": "u",
+      "table_name": "fincore.wallets"
+    },
+    {
+      "conname": "wallets_currency_check",
+      "contype": "c",
+      "table_name": "fincore.wallets"
+    },
+    {
+      "conname": "wallets_pkey",
+      "contype": "p",
+      "table_name": "fincore.wallets"
+    },
+    {
+      "conname": "wallets_status_check",
+      "contype": "c",
+      "table_name": "fincore.wallets"
+    },
+    {
+      "conname": "wallets_user_id_fkey",
+      "contype": "f",
+      "table_name": "fincore.wallets"
+    },
+    {
+      "conname": "wallets_user_id_key",
+      "contype": "u",
+      "table_name": "fincore.wallets"
+    },
+    {
+      "conname": "wallets_wallet_code_key",
+      "contype": "u",
+      "table_name": "fincore.wallets"
+    }
+  ],
+  "triggers": [
+    {
+      "tgname": "trg_audit_logs_immutable",
+      "table_name": "fincore.audit_logs"
+    },
+    {
+      "tgname": "trg_ledger_entries_balanced",
+      "table_name": "fincore.ledger_entries"
+    },
+    {
+      "tgname": "trg_ledger_entries_immutable",
+      "table_name": "fincore.ledger_entries"
+    }
+  ]
+}
