@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeftRight,
+  CreditCard,
+  FileSpreadsheet,
   History,
   LayoutDashboard,
   ShieldAlert,
@@ -20,6 +22,8 @@ const customerNavItems: NavItem[] = [
   { href: "/customer/beneficiaries", label: "Beneficiaries", icon: <Users className="h-4 w-4" /> },
   { href: "/customer/send", label: "Send Money", icon: <ArrowLeftRight className="h-4 w-4" /> },
   { href: "/customer/transactions", label: "Transaction History", icon: <History className="h-4 w-4" /> },
+  { href: "/customer/statements", label: "Statements", icon: <FileSpreadsheet className="h-4 w-4" /> },
+  { href: "/customer/payment-intents", label: "Top-Up Intents", icon: <CreditCard className="h-4 w-4" /> },
   { href: "/customer/disputes", label: "Disputes", icon: <ShieldAlert className="h-4 w-4" /> },
 ];
 
