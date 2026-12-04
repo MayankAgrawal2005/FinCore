@@ -7,6 +7,7 @@ import { AppError } from "../../utils/errors.js";
 const listTransactionsQuerySchema = z.object({
   search: z.string().trim().max(80).optional(),
   status: z.enum(["pending", "completed", "failed"]).optional(),
+  transactionType: z.enum(["funding", "transfer", "refund", "reversal"]).optional(),
   direction: z.enum(["incoming", "outgoing"]).optional(),
   fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
@@ -23,6 +24,10 @@ export function createTransactionsRouter(): Router {
   router.get("/", async (req, res, next) => {
     try {
       const query = listTransactionsQuerySchema.parse(req.query);
+      if (query.fromDate && query.toDate && query.fromDate > query.toDate) {
+        throw new AppError(400, "INVALID_DATE_RANGE", "fromDate must be on or before toDate");
+      }
+
       const pool = getDatabasePool();
       if (!pool) {
         throw new AppError(503, "DATABASE_UNAVAILABLE", "Database is not configured");
@@ -51,6 +56,11 @@ export function createTransactionsRouter(): Router {
       if (query.status) {
         values.push(query.status);
         conditions.push(`t.status = $${values.length}`);
+      }
+
+      if (query.transactionType) {
+        values.push(query.transactionType);
+        conditions.push(`t.transaction_type = $${values.length}`);
       }
 
       if (query.search) {
@@ -158,6 +168,7 @@ export function createTransactionsRouter(): Router {
   router.get("/:id", async (req, res, next) => {
     try {
       const id = uuidParamSchema.parse(req.params.id);
+
       const pool = getDatabasePool();
       if (!pool) {
         throw new AppError(503, "DATABASE_UNAVAILABLE", "Database is not configured");

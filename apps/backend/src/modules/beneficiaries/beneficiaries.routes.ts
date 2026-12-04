@@ -59,6 +59,53 @@ export function createBeneficiariesRouter(): Router {
     }
   });
 
+  router.get("/:id", async (req, res, next) => {
+    try {
+      const id = uuidParamSchema.parse(req.params.id);
+      const pool = getDatabasePool();
+      if (!pool) {
+        throw new AppError(503, "DATABASE_UNAVAILABLE", "Database is not configured");
+      }
+
+      const result = await pool.query<{
+        id: string;
+        nickname: string;
+        wallet_id: string;
+        wallet_code: string;
+        wallet_status: string;
+        recipient_name: string;
+        created_at: string;
+      }>(
+        `SELECT b.id, b.nickname, w.id AS wallet_id, w.wallet_code, w.status AS wallet_status,
+                cp.full_name AS recipient_name, b.created_at
+         FROM fincore.beneficiaries b
+         JOIN fincore.wallets w ON w.id = b.recipient_wallet_id
+         JOIN fincore.customer_profiles cp ON cp.user_id = w.user_id
+         WHERE b.id = $1 AND b.owner_user_id = $2`,
+        [id, req.user!.userId]
+      );
+
+      const row = result.rows[0];
+      if (!row) {
+        throw new AppError(404, "BENEFICIARY_NOT_FOUND", "Beneficiary not found");
+      }
+
+      res.status(200).json({
+        beneficiary: {
+          id: row.id,
+          nickname: row.nickname,
+          recipientWalletId: row.wallet_id,
+          walletCode: row.wallet_code,
+          walletStatus: row.wallet_status,
+          recipientName: row.recipient_name,
+          createdAt: row.created_at,
+        },
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   router.post("/", async (req, res, next) => {
     try {
       const parsed = createBeneficiarySchema.parse(req.body);
