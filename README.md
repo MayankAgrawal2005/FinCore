@@ -193,7 +193,7 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 - Operations portal (staff roles): `/operations`, `/operations/transactions` (with `finance_admin` refund/reversal controls), `/operations/adjustments`, `/operations/disputes`, `/operations/reports`
 - Backend liveness: `http://localhost:5000/health`
 - Backend readiness (PostgreSQL, Redis, Analytics): `http://localhost:5000/ready`
-- Backend API v1 metadata: `http://localhost:5000/api/v1`
+- Backend API v1 metadata: `http://localhost:5000/api/v1` (accounts, wallets, beneficiaries, transfers, payment intents, holds, settlements, refunds, reversals, disputes, statements, reconciliation)
 - Backend Swagger UI: `http://localhost:5000/api/docs`
 - Backend OpenAPI JSON: `http://localhost:5000/api/openapi.json`
 - Analytics liveness: `http://localhost:8000/health`

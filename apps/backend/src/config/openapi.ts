@@ -447,5 +447,28 @@ export const openApiSpec = {
       },
     },
     "/api/v1/operations/reports": { get: { summary: "Operations financial aggregates (staff)", tags: ["Operations"], security: [{ cookieAuth: [] }], responses: { "200": { description: "Report" } } } },
+    "/api/v1/holds": {
+      post: { summary: "Reserve simulated funds via active hold (reduces available balance without ledger entry)", tags: ["Holds"], security: [{ cookieAuth: [], csrfToken: [] }], responses: { "201": { description: "Created" }, "200": { description: "Idempotent replay" }, "400": standardErrorResponses["400"], "409": standardErrorResponses["409"] } },
+      get: { summary: "List holds (own wallet for customer; all for staff)", tags: ["Holds"], security: [{ cookieAuth: [] }], responses: { "200": { description: "Paginated holds" } } },
+    },
+    "/api/v1/holds/{id}/release": {
+      post: { summary: "Release an active hold and restore available balance", tags: ["Holds"], security: [{ cookieAuth: [], csrfToken: [] }], responses: { "200": { description: "Released" }, "409": standardErrorResponses["409"] } },
+    },
+    "/api/v1/holds/{id}/capture": {
+      post: { summary: "Capture an active hold via atomic balanced double-entry transfer", tags: ["Holds"], security: [{ cookieAuth: [], csrfToken: [] }], responses: { "200": { description: "Captured" }, "409": standardErrorResponses["409"] } },
+    },
+    "/api/v1/holds/{id}/expire": {
+      post: { summary: "Expire a stale active hold", tags: ["Holds"], security: [{ cookieAuth: [], csrfToken: [] }], responses: { "200": { description: "Expired" }, "409": standardErrorResponses["409"] } },
+    },
+    "/api/v1/settlements": {
+      post: { summary: "Create internal simulated settlement record (finance_admin / platform_admin)", tags: ["Settlements"], security: [{ cookieAuth: [], csrfToken: [] }], responses: { "201": { description: "Created" }, "409": standardErrorResponses["409"] } },
+      get: { summary: "List internal settlements (staff)", tags: ["Settlements"], security: [{ cookieAuth: [] }], responses: { "200": { description: "Paginated settlements" } } },
+    },
+    "/api/v1/settlements/{id}/transition": {
+      post: { summary: "Transition settlement lifecycle state (pending -> processing -> settled|failed, pending -> cancelled)", tags: ["Settlements"], security: [{ cookieAuth: [], csrfToken: [] }], responses: { "200": { description: "Transitioned" }, "409": standardErrorResponses["409"] } },
+    },
+    "/api/v1/reconciliation": {
+      get: { summary: "Reconcile account cached balances and holds against immutable double-entry ledger", tags: ["Reconciliation"], security: [{ cookieAuth: [] }], responses: { "200": { description: "Reconciliation report" }, "403": standardErrorResponses["403"] } },
+    },
   },
 };

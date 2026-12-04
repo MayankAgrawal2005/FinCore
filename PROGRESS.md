@@ -49,8 +49,8 @@ All rows start NOT STARTED. Branch names are agreed workflow choices, not handbo
 | No. | Assessment | Branch | Status | PR / evidence |
 |---|---|---|---|---|
 | 01 | Financial customer frontend | `assessment/01-financial-frontend` | MERGED | PR #2 • [assessment-01-financial-frontend.md](docs/assessments/assessment-01-financial-frontend.md) • [evidence](docs/evidence/assessment-01/) |
-| 02 | Financial REST APIs | `assessment/02-financial-rest-apis` | VERIFIED | [assessment-02-financial-rest-apis.md](docs/assessments/assessment-02-financial-rest-apis.md) • [evidence](docs/evidence/assessment-02/) |
-| 03 | Double-entry ledger database | `assessment/03-double-entry-ledger` | NOT STARTED | — |
+| 02 | Financial REST APIs | `assessment/02-financial-rest-apis` | MERGED | PR #3 (`394d2c7`) • [assessment-02-financial-rest-apis.md](docs/assessments/assessment-02-financial-rest-apis.md) • [evidence](docs/evidence/assessment-02/) |
+| 03 | Double-entry ledger database | `assessment/03-double-entry-ledger` | VERIFIED | [assessment-03-double-entry-ledger.md](docs/assessments/assessment-03-double-entry-ledger.md) • [evidence](docs/evidence/assessment-03/) |
 | 04 | Financial identity and authorization | `assessment/04-identity-authorization` | NOT STARTED | — |
 | 05 | Python financial calculations | `assessment/05-python-calculations` | NOT STARTED | — |
 | 06 | FastAPI risk analytics | `assessment/06-risk-analytics` | NOT STARTED | — |
@@ -118,15 +118,48 @@ Next action:
 - [ ] No secrets or real financial data; learner prepared for technical review and small requested changes.
 
 ## Current blockers / decisions
-- Assessment 02 (`assessment/02-financial-rest-apis`) is implemented and verified locally (`db:check:test`, `db:check`, `lint`, `typecheck`, `test:frontend` 9/9 files / 13/13 tests, `test:backend` 4/4 files / 16/16 tests, `test:analytics` 2/2 tests, `test:e2e` 3/3 tests, `build`, OpenAPI `/api/openapi.json`, and 5 browser screenshots in `docs/evidence/assessment-02/`); PR creation, CI verification, and merge into `main` are pending user review.
-- Assessments 03 through 15 remain `NOT STARTED` and will proceed sequentially after Assessment 02 PR merge and user approval.
+- Assessment 02 (`assessment/02-financial-rest-apis`) merged cleanly into `main` via PR #3 (`394d2c7`).
+- Assessment 03 (`assessment/03-double-entry-ledger`) is implemented and verified locally (`db:check:test`, `db:check`, `lint`, `typecheck`, `test:frontend` 9/9 / 13/13, `test:backend` 5/5 / 20/20, `test:analytics` 2/2, `build`, and PostgreSQL ledger reconciliation `isBalanced: true`, `mismatchCount: 0`); PR creation, CI check, and merge into `main` are pending user review.
+- Assessments 04 through 15 remain `NOT STARTED` and will proceed sequentially after Assessment 03 PR merge and user approval.
 - Hosting provider/domain, sandbox accounts and staging setup: later decisions.
+
+## Assessment 03 Tracking Log
+```text
+Assessment: 03 — Double-Entry Ledger Database
+Branch: assessment/03-double-entry-ledger
+Status: VERIFIED (PR pending push/user review)
+Started / verified date: 2026-12-04
+Requirement checklist and implementation:
+  - Migration 003_assessment_03_double_entry_ledger.sql: added accounts.held_balance_paise + non-negative available balance constraints, fincore.holds table, fincore.settlements table, and trg_audit_logs_immutable trigger. Verified up/down/up on TEST_DATABASE_URL and applied up on Supabase.
+  - Updated executeTransfer, executeRefund, executeReversal, and customer wallet/account endpoints to deduct held_balance_paise when checking spendable available balance under deterministic account locking.
+  - Added /api/v1/holds (create/list/get/release/expire/capture with balanced ledger postings on capture), /api/v1/settlements (internal simulated lifecycle state machine), and /api/v1/reconciliation (account-to-ledger & holds balance verifier), plus OpenAPI updates.
+Changed files:
+  - database/migrations/003_assessment_03_double_entry_ledger.sql
+  - apps/backend/src/app.ts, config/openapi.ts
+  - apps/backend/src/modules/{customer,transfers,refunds,reversals,holds,settlements,reconciliation}/*
+  - apps/backend/tests/assessment03.integration.test.ts
+  - README.md, PROGRESS.md, docs/assessments/assessment-03-double-entry-ledger.md, docs/evidence/assessment-03/ledger-verification.json
+Test commands and actual results:
+  - npm run db:migrate:test -> down -> up -> 1 migration processed; npm run db:migrate (Supabase) -> 1 migration processed
+  - npm run db:check:test -> SELECT 1 -> 1 (66 ms); npm run db:check -> SELECT 1 -> 1 (1120 ms)
+  - npm run lint -> PASS; npm run typecheck -> PASS; npm run build -> PASS
+  - npm run test:frontend -> 9 files passed, 13 tests passed
+  - npm run test:backend -> 5 files passed, 20 tests passed (isolated TEST_DATABASE_URL)
+  - npm run test:analytics -> 2 passed (0.77s)
+  - Ledger reconciliation snapshot: isBalanced=true, totalDebitsPaise="4260000", totalCreditsPaise="4260000", mismatchCount=0 across 4 accounts
+Evidence paths / CI URL: docs/assessments/assessment-03-double-entry-ledger.md, docs/evidence/assessment-03/ledger-verification.json
+Commit IDs: Pending commit on assessment/03-double-entry-ledger
+PR URL / review status: Pending PR creation into main
+Merge verified: No
+Known limitations / blockers: Holds require explicit expiration calls; internal settlements represent simulated tracking without external webhooks (Assessment 08).
+Next action: Push assessment/03-double-entry-ledger and open PR for user review before Assessment 04.
+```
 
 ## Assessment 02 Tracking Log
 ```text
 Assessment: 02 — Financial REST APIs
 Branch: assessment/02-financial-rest-apis
-Status: VERIFIED (PR pending push/user review)
+Status: MERGED
 Started / verified date: 2026-12-04
 Requirement checklist and implementation:
   - Migration 002_assessment_02_financial_apis.sql (transactions type expansion + payment_intents, refunds, reversals tables) verified up/down/up on TEST_DATABASE_URL and applied up on Supabase.
@@ -150,9 +183,9 @@ Test commands and actual results:
   - npm run test:analytics -> 2 passed (0.80s)
   - npm run test:e2e --workspace=@fincore/frontend -- --workers=1 -> 3 passed (30.6s on ports 3050/5050 against TEST_DATABASE_URL)
 Evidence paths / CI URL: docs/assessments/assessment-02-financial-rest-apis.md, docs/evidence/assessment-02/
-Commit IDs: Pending commit on assessment/02-financial-rest-apis
-PR URL / review status: Pending PR creation into main
-Merge verified: No
+Commit IDs: 26991ad, 45720a1, 0d1a70b, 42b539c (PR #3 merge: 394d2c7)
+PR URL / review status: https://github.com/MayankAgrawal2005/FinCore/pull/3 (merged)
+Merge verified: Yes
 Known limitations / blockers: Payment intents stay in pending state (stripe_sandbox_pending) without wallet credit until Assessment 08 provider/webhook integration.
-Next action: Push assessment/02-financial-rest-apis and open PR for user review before Assessment 03.
+Next action: Merged into main; Assessment 03 proceeded on assessment/03-double-entry-ledger.
 ```

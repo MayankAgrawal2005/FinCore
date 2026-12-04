@@ -73,12 +73,14 @@ export function createCustomerRouter(): Router {
         normal_balance: string;
         currency: string;
         balance_paise: string;
+        held_balance_paise: string;
         wallet_id: string;
         wallet_code: string;
         created_at: string;
         updated_at: string;
       }>(
         `SELECT a.id, a.account_type, a.normal_balance, a.currency, a.balance_paise::text,
+                a.held_balance_paise::text, (a.balance_paise - a.held_balance_paise)::text AS available_paise,
                 w.id AS wallet_id, w.wallet_code, a.created_at, a.updated_at
          FROM fincore.wallets w
          JOIN fincore.accounts a ON a.id = w.account_id
@@ -91,6 +93,10 @@ export function createCustomerRouter(): Router {
         throw new AppError(404, "ACCOUNT_NOT_FOUND", "Ledger account not found for authenticated user");
       }
 
+      const availableBalancePaise = (
+        BigInt(account.balance_paise) - BigInt(account.held_balance_paise)
+      ).toString();
+
       res.status(200).json({
         simulatedPlatform: true,
         account: {
@@ -99,6 +105,8 @@ export function createCustomerRouter(): Router {
           normalBalance: account.normal_balance,
           currency: account.currency,
           balancePaise: account.balance_paise,
+          heldBalancePaise: account.held_balance_paise,
+          availableBalancePaise,
           walletId: account.wallet_id,
           walletCode: account.wallet_code,
           createdAt: account.created_at,
@@ -123,10 +131,12 @@ export function createCustomerRouter(): Router {
         currency: string;
         status: string;
         balance_paise: string;
+        held_balance_paise: string;
         created_at: string;
         updated_at: string;
       }>(
-        `SELECT w.id, w.wallet_code, w.currency, w.status, a.balance_paise::text, w.created_at, w.updated_at
+        `SELECT w.id, w.wallet_code, w.currency, w.status, a.balance_paise::text,
+                a.held_balance_paise::text, w.created_at, w.updated_at
          FROM fincore.wallets w
          JOIN fincore.accounts a ON a.id = w.account_id
          WHERE w.user_id = $1`,
@@ -162,6 +172,10 @@ export function createCustomerRouter(): Router {
           currency: wallet.currency,
           status: wallet.status,
           balancePaise: wallet.balance_paise,
+          heldBalancePaise: wallet.held_balance_paise,
+          availableBalancePaise: (
+            BigInt(wallet.balance_paise) - BigInt(wallet.held_balance_paise)
+          ).toString(),
           incomingTotalPaise: totals?.incoming_paise ?? "0",
           outgoingTotalPaise: totals?.outgoing_paise ?? "0",
           completedTransactionsCount: Number(totals?.completed_count ?? "0"),
@@ -218,11 +232,12 @@ export function createCustomerRouter(): Router {
         currency: string;
         status: string;
         balance_paise: string;
+        held_balance_paise: string;
         owner_name: string;
         created_at: string;
       }>(
         `SELECT w.id, w.wallet_code, w.currency, w.status, a.balance_paise::text,
-                cp.full_name AS owner_name, w.created_at
+                a.held_balance_paise::text, cp.full_name AS owner_name, w.created_at
          FROM fincore.wallets w
          JOIN fincore.accounts a ON a.id = w.account_id
          JOIN fincore.customer_profiles cp ON cp.user_id = w.user_id
@@ -240,6 +255,8 @@ export function createCustomerRouter(): Router {
           currency: row.currency,
           status: row.status,
           balancePaise: row.balance_paise,
+          heldBalancePaise: row.held_balance_paise,
+          availableBalancePaise: (BigInt(row.balance_paise) - BigInt(row.held_balance_paise)).toString(),
           ownerName: row.owner_name,
           createdAt: row.created_at,
         })),
@@ -270,12 +287,13 @@ export function createCustomerRouter(): Router {
         currency: string;
         status: string;
         balance_paise: string;
+        held_balance_paise: string;
         owner_name: string;
         created_at: string;
         updated_at: string;
       }>(
         `SELECT w.id, w.user_id, w.wallet_code, w.currency, w.status, a.balance_paise::text,
-                cp.full_name AS owner_name, w.created_at, w.updated_at
+                a.held_balance_paise::text, cp.full_name AS owner_name, w.created_at, w.updated_at
          FROM fincore.wallets w
          JOIN fincore.accounts a ON a.id = w.account_id
          JOIN fincore.customer_profiles cp ON cp.user_id = w.user_id
@@ -301,6 +319,10 @@ export function createCustomerRouter(): Router {
           currency: wallet.currency,
           status: wallet.status,
           balancePaise: wallet.balance_paise,
+          heldBalancePaise: wallet.held_balance_paise,
+          availableBalancePaise: (
+            BigInt(wallet.balance_paise) - BigInt(wallet.held_balance_paise)
+          ).toString(),
           ownerName: wallet.owner_name,
           createdAt: wallet.created_at,
           updatedAt: wallet.updated_at,
