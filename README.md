@@ -200,7 +200,7 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 - Operations portal (staff roles): `/operations`, `/operations/transactions` (with `finance_admin` refund/reversal controls), `/operations/adjustments`, `/operations/disputes`, `/operations/reports`, `/operations/risk-alerts`, `/operations/admin`
 - Backend liveness: `http://localhost:5000/health`
 - Backend readiness (PostgreSQL, Redis, Analytics): `http://localhost:5000/ready`
-- Backend API v1 metadata: `http://localhost:5000/api/v1` (auth/MFA/sessions, admin, accounts, wallets, beneficiaries, transfers, payment intents, holds, settlements, refunds, reversals, disputes, statements, reconciliation, calculations, risk alerts, Stripe sandbox webhooks)
+- Backend API v1 metadata: `http://localhost:5000/api/v1` (auth/MFA/sessions, admin, accounts, wallets, beneficiaries, transfers, payment intents + Razorpay Test Checkout verification, holds, settlements, refunds, reversals, disputes, statements, reconciliation, calculations, risk alerts, raw-body webhooks at `/api/v1/webhooks/razorpay`)
 - Backend Swagger UI: `http://localhost:5000/api/docs`
 - Backend OpenAPI JSON: `http://localhost:5000/api/openapi.json`
 - Analytics liveness: `http://localhost:8000/health`
@@ -229,6 +229,7 @@ powershell -ExecutionPolicy Bypass -File scripts\backup-restore-drill.ps1  # Iso
 
 ## 14. Known External Limitations
 
-- **External Sandbox Keys:** `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `MAILTRAP_API_TOKEN`, `MAILTRAP_INBOX_ID`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_FROM_NUMBER` are unset in local `.env`; adapters log `sandbox_skipped` safely without blocking or duplicating ledger operations.
+- **Razorpay Test Mode & Webhook Secret:** Server-side Razorpay Test Mode orders (`rzp_test_*`) and checkout verification are active (`PAYMENT_PROVIDER=razorpay`). `RAZORPAY_WEBHOOK_SECRET` must be set identically in `apps/backend/.env` and Razorpay Dashboard (for `payment.captured`, `payment.failed`, `order.paid` -> `POST /api/v1/webhooks/razorpay`) before accepting remote webhooks; while unset, unsigned requests are rejected cleanly with `503`.
+- **Mailtrap & Twilio Trial Limits:** Mailtrap Sandbox email delivery is verified against inbox `5072060` (free-tier per-second throttling handled via BullMQ `attempts: 3`, `5s` exponential backoff). Twilio runs on an unpaid Trial account with `0` verified recipients; `TWILIO_TEST_RECIPIENT` is required before sending SMS so arbitrary customer numbers are never messaged (`sandbox_skipped` when unset).
 - **Public Cloud Hosting:** Live HTTPS reverse proxy deployment via Caddy awaits a cloud VM and domain DNS configuration.
 - **Dependency Advisories:** Phase 00 tracked breaking major upgrades (`next@16`, `zod@4`, `node-pg-migrate@9`); production Docker/CI configs keep dependency versions pinned and reproducible.

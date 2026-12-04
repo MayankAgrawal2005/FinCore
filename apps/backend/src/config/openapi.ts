@@ -488,7 +488,24 @@ export const openApiSpec = {
     "/api/v1/operations/customers": { get: { summary: "Non-sensitive customer directory for authorized support/staff", tags: ["Operations"], security: [{ cookieAuth: [] }], responses: { "200": { description: "Customers" } } } },
     "/api/v1/operations/risk-alerts": { get: { summary: "List rule-based decision-support risk alerts (staff)", tags: ["Operations"], security: [{ cookieAuth: [] }], responses: { "200": { description: "Risk alerts" } } } },
     "/api/v1/operations/risk-alerts/{id}": { patch: { summary: "Triage risk alert status (open|investigating|dismissed|escalated)", tags: ["Operations"], security: [{ cookieAuth: [], csrfToken: [] }], responses: { "200": { description: "Updated" } } } },
+    "/api/v1/payment-intents/{id}/razorpay/verify": {
+      post: {
+        summary: "Verify Razorpay Checkout HMAC signature & provider captured payment API status before wallet credit",
+        tags: ["Payment Intents"],
+        security: [{ cookieAuth: [], csrfToken: [] }],
+        responses: { "200": { description: "Verified and settled (or idempotent replay)" }, "400": standardErrorResponses["400"], "409": standardErrorResponses["409"] },
+      },
+    },
+    "/api/v1/payment-intents/{id}/fail": {
+      post: {
+        summary: "Mark failed or abandoned checkout payment intent safely without crediting wallet",
+        tags: ["Payment Intents"],
+        security: [{ cookieAuth: [], csrfToken: [] }],
+        responses: { "200": { description: "Marked failed" }, "404": standardErrorResponses["404"] },
+      },
+    },
     "/api/v1/payment-intents/reconcile": { get: { summary: "Reconcile payment intents against verified webhook events (staff)", tags: ["Payment Intents"], security: [{ cookieAuth: [] }], responses: { "200": { description: "Reconciliation list" } } } },
-    "/api/v1/webhooks/stripe": { post: { summary: "Signed raw-body Stripe test-mode webhook receiver with deduplication", tags: ["Payment Intents"], responses: { "200": { description: "Processed or deduplicated" }, "400": standardErrorResponses["400"] } } },
+    "/api/v1/webhooks/razorpay": { post: { summary: "Primary active Razorpay Test Mode raw-body HMAC webhook receiver with deduplication", tags: ["Payment Intents"], responses: { "200": { description: "Processed or deduplicated" }, "400": standardErrorResponses["400"], "503": { description: "Webhook secret not configured" } } } },
+    "/api/v1/webhooks/stripe": { post: { summary: "Optional legacy Stripe test-mode raw-body webhook receiver", tags: ["Payment Intents"], responses: { "200": { description: "Processed or deduplicated" }, "400": standardErrorResponses["400"] } } },
   },
 };

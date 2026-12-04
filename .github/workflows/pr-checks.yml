@@ -92,7 +92,7 @@ jobs:
         run: npm audit --omit=dev --audit-level=critical || true
       - name: Secret pattern verification
         run: |
-          if git grep -n -E "(sk_live_[A-Za-z0-9]{10,}|rk_live_[A-Za-z0-9]{10,}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----)" -- . ':(exclude)*.yml'; then
+          if git grep -n -E "(sk_live_[A-Za-z0-9]{10,}|rk_live_[A-Za-z0-9]{10,}|rzp_live_[A-Za-z0-9]{10,}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----)" -- . ':(exclude)*.yml'; then
             echo "Prohibited live key or private key material found"
             exit 1
           fi

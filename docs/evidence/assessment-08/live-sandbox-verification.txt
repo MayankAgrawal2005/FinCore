@@ -1,0 +1,28 @@
+﻿{
+  "verifiedAt": "2026-12-04T10:10:52.105Z",
+  "razorpayTestOrder": {
+    "orderId": "order_U7vpmDXXNSsjFQ",
+    "amountPaise": 50000,
+    "currency": "INR",
+    "status": "created",
+    "isTestMode": true
+  },
+  "mailtrapBullmqDelivery": {
+    "enqueued": true,
+    "workerOutcome": {
+      "status": "sent",
+      "detail": "5850381100"
+    },
+    "dbRecord": {
+      "status": "sent",
+      "provider_message_id": "5850381100",
+      "attempts": 1
+    }
+  },
+  "twilioTrialCheck": {
+    "outcome": {
+      "status": "sandbox_skipped",
+      "detail": "Twilio trial SMS skipped cleanly: configure TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM_NUMBER, and verified TWILIO_TEST_RECIPIENT (never sends to arbitrary numbers)"
+    }
+  }
+}

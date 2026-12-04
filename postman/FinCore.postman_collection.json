@@ -87,7 +87,7 @@
       "name": "4. Payment Intents, Refunds, Reversals & Operations",
       "item": [
         {
-          "name": "Create Sandbox Top-Up Intent",
+          "name": "Create Sandbox Top-Up Intent (Razorpay Test Order)",
           "request": {
             "method": "POST",
             "header": [
@@ -101,6 +101,22 @@
             "url": "{{baseUrl}}/api/v1/payment-intents"
           }
         },
+        {
+          "name": "Verify Razorpay Checkout Payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-csrf-token", "value": "{{csrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"razorpay_order_id\": \"order_replace_me\",\n  \"razorpay_payment_id\": \"pay_replace_me\",\n  \"razorpay_signature\": \"hmac_sha256_hex\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/payment-intents/{{paymentIntentId}}/razorpay/verify"
+          }
+        },
+        { "name": "Payment Intents Reconciliation (Staff)", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/payment-intents/reconcile" } },
         { "name": "Ledger Reconciliation (Staff)", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/reconciliation" } },
         { "name": "Risk Alerts Queue (Staff)", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/operations/risk-alerts" } },
         { "name": "Operations Reports (Staff)", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/operations/reports" } }
