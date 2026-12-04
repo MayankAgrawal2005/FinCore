@@ -296,7 +296,7 @@ export default function CustomerPaymentIntentsPage() {
         >
           <Info className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
           <div>
-            <p className="font-semibold">Provider Integration Pending (Assessment 08)</p>
+            <p className="font-semibold">Sandbox Payment Configuration Pending</p>
             <p className="mt-0.5 text-amber-800">
               Creating a simulated payment intent records a <span className="font-mono">pending</span> intent only.
               Configure Razorpay Test Mode keys on the backend to launch sandbox checkout.

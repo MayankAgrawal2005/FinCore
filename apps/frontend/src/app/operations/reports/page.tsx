@@ -113,7 +113,7 @@ export default function OperationsReportsPage() {
       <div>
         <h2 className="text-xl font-semibold text-slate-900">Financial Reports &amp; Analytics</h2>
         <p className="text-sm text-slate-600">
-          Database-backed daily volume, transaction status distribution, funding vs refund/reversal flow, and FastAPI Decimal ledger verification.
+          Daily transaction volume, status distribution, funding vs refund/reversal flow, and automated ledger balance verification.
         </p>
       </div>
 
@@ -271,7 +271,7 @@ export default function OperationsReportsPage() {
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <ShieldCheck className="h-4 w-4 text-emerald-700" /> Ledger Balance &amp; Python Verification
+                  <ShieldCheck className="h-4 w-4 text-emerald-700" /> Ledger Balance Verification
                 </CardTitle>
                 <CardDescription>Global double-entry check across all posted ledger entries.</CardDescription>
               </CardHeader>
@@ -293,10 +293,10 @@ export default function OperationsReportsPage() {
                 <div className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-emerald-900">
                   <span className="flex items-center gap-1.5 font-medium">
                     <CheckCircle2 className="h-4 w-4" />
-                    SQL Invariant: {report.ledgerSummary.isBalanced ? "BALANCED (0 paise variance)" : "VARIANCE DETECTED"}
+                    Ledger Invariant: {report.ledgerSummary.isBalanced ? "BALANCED (0 paise variance)" : "VARIANCE DETECTED"}
                   </span>
                   <span>
-                    FastAPI Decimal:{" "}
+                    Independent Verification:{" "}
                     {report.pythonAnalytics.verified
                       ? report.pythonAnalytics.isBalanced
                         ? "VERIFIED"

@@ -530,7 +530,7 @@ export default function OperationsFinancePage() {
                 <Lock className="h-4 w-4 text-[#0f2942]" /> Place New Funds Hold
               </CardTitle>
               <CardDescription>
-                Reserves available customer funds atomically inside a PostgreSQL transaction.
+                Reserves available customer funds immediately within an atomic ledger transaction.
               </CardDescription>
             </CardHeader>
             <CardContent>

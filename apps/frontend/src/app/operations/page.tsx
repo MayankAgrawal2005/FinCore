@@ -20,7 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/use-auth";
 import { apiRequest } from "@/lib/api";
-import { formatInrFromPaise, parseRupeesToPaise } from "@/lib/money";
+import { formatInrFromPaise, parsePercentageToBps, parseRupeesToPaise } from "@/lib/money";
 import { getRoleConfig } from "@/lib/rbac";
 
 interface OverviewResponse {
@@ -124,11 +124,12 @@ interface InterestCalculationResult {
   rounding_policy: string;
 }
 
-function PythonCalculationPanel() {
+function FinancialCalculatorPanel() {
   const [amountRupees, setAmountRupees] = React.useState("1000.00");
-  const [feeBps, setFeeBps] = React.useState("150");
+  const [feePct, setFeePct] = React.useState("1.5");
   const [days, setDays] = React.useState("90");
   const [ratePct, setRatePct] = React.useState("6.5");
+  const [principalPaiseSubmitted, setPrincipalPaiseSubmitted] = React.useState("100000");
   const [feeResult, setFeeResult] = React.useState<FeeCalculationResult | null>(null);
   const [interestResult, setInterestResult] = React.useState<InterestCalculationResult | null>(null);
   const [calcError, setCalcError] = React.useState<string | null>(null);
@@ -139,17 +140,28 @@ function PythonCalculationPanel() {
     setCalcError(null);
     const paiseStr = parseRupeesToPaise(amountRupees);
     if (!paiseStr) {
-      setCalcError("Enter a valid positive INR amount (e.g. 1000.00).");
+      setCalcError("Enter a valid positive INR principal amount (e.g. 1000.00).");
       return;
     }
     const amountPaiseNum = Number(paiseStr);
     if (!Number.isSafeInteger(amountPaiseNum)) {
-      setCalcError("Amount exceeds calculator safe range.");
+      setCalcError("Principal amount exceeds calculator range.");
+      return;
+    }
+    const feeBpsStr = parsePercentageToBps(feePct);
+    if (feeBpsStr === null) {
+      setCalcError(
+        "Enter a valid transaction fee percentage with up to 2 decimal places (0% to 50%, e.g. 1.5%)."
+      );
+      return;
+    }
+    if (!/^\d+(\.\d{1,4})?$/.test(ratePct.trim()) || Number(ratePct.trim()) > 50) {
+      setCalcError("Enter a valid annual interest rate between 0% and 50%.");
       return;
     }
     const daysNum = Number(days);
     if (!Number.isInteger(daysNum) || daysNum < 1 || daysNum > 3660) {
-      setCalcError("Days must be an integer between 1 and 3660.");
+      setCalcError("Duration must be a whole number of days between 1 and 3660.");
       return;
     }
 
@@ -160,7 +172,7 @@ function PythonCalculationPanel() {
           method: "POST",
           body: JSON.stringify({
             amountPaise: amountPaiseNum,
-            feeBps: feeBps.trim() || "100",
+            feeBps: feeBpsStr,
             fixedFeePaise: 0,
             roundingMode: "ROUND_HALF_EVEN",
           }),
@@ -169,7 +181,7 @@ function PythonCalculationPanel() {
           method: "POST",
           body: JSON.stringify({
             principalPaise: amountPaiseNum,
-            annualRatePct: ratePct.trim() || "6.5",
+            annualRatePct: ratePct.trim(),
             days: daysNum,
             dayCountConvention: "ACT/365",
             compounding: "simple",
@@ -177,10 +189,15 @@ function PythonCalculationPanel() {
           }),
         }),
       ]);
+      setPrincipalPaiseSubmitted(paiseStr);
       setFeeResult(feeRes);
       setInterestResult(intRes);
     } catch (err) {
-      setCalcError(err instanceof Error ? err.message : "Python analytics service call failed");
+      setCalcError(
+        err instanceof Error
+          ? err.message
+          : "Unable to complete financial calculation right now. Please try again."
+      );
     } finally {
       setBusy(false);
     }
@@ -192,9 +209,9 @@ function PythonCalculationPanel() {
         <div className="flex items-center gap-2">
           <Calculator className="h-5 w-5 text-[#0f2942]" />
           <div>
-            <CardTitle>Python FastAPI Decimal Simulation</CardTitle>
+            <CardTitle>Financial Calculator</CardTitle>
             <CardDescription>
-              Bounded fee &amp; simple-interest simulation computed via Express -&gt; FastAPI Decimal (`ROUND_HALF_EVEN`). No ledger writes.
+              Estimate transaction fees and interest for simulated financial transactions.
             </CardDescription>
           </div>
         </div>
@@ -202,7 +219,7 @@ function PythonCalculationPanel() {
       <CardContent className="space-y-4">
         <form onSubmit={(e) => void runCalculations(e)} className="grid gap-3 sm:grid-cols-5 sm:items-end">
           <div className="space-y-1">
-            <Label htmlFor="sim-amount">Amount (INR)</Label>
+            <Label htmlFor="sim-amount">Principal Amount (₹)</Label>
             <Input
               id="sim-amount"
               value={amountRupees}
@@ -210,19 +227,19 @@ function PythonCalculationPanel() {
             />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="sim-bps">Fee (bps)</Label>
-            <Input id="sim-bps" value={feeBps} onChange={(e) => setFeeBps(e.target.value)} />
+            <Label htmlFor="sim-fee-pct">Transaction Fee (%)</Label>
+            <Input id="sim-fee-pct" value={feePct} onChange={(e) => setFeePct(e.target.value)} />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="sim-rate">Annual Rate (%)</Label>
+            <Label htmlFor="sim-rate">Annual Interest Rate (%)</Label>
             <Input id="sim-rate" value={ratePct} onChange={(e) => setRatePct(e.target.value)} />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="sim-days">Term (days)</Label>
+            <Label htmlFor="sim-days">Duration (Days)</Label>
             <Input id="sim-days" value={days} onChange={(e) => setDays(e.target.value)} />
           </div>
           <Button type="submit" disabled={busy}>
-            {busy ? "Calculating..." : "Run Decimal Sim"}
+            {busy ? "Calculating..." : "Calculate"}
           </Button>
         </form>
 
@@ -233,40 +250,49 @@ function PythonCalculationPanel() {
         ) : null}
 
         {feeResult && interestResult ? (
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
-              <p className="font-semibold text-slate-800">Fee Breakdown ({feeResult.rounding_policy})</p>
-              <p className="mt-1 text-slate-600">
-                Fee: <span className="font-semibold text-slate-900">₹{feeResult.fee_inr}</span> ({feeResult.fee_paise} paise)
-              </p>
-              <p className="text-slate-600">
-                Net Proceeds:{" "}
-                <span className="font-semibold text-slate-900">
-                  {formatInrFromPaise(feeResult.net_amount_paise)}
-                </span>
+              <p className="text-slate-500">Principal Amount</p>
+              <p className="mt-1 text-base font-semibold text-slate-900">
+                {formatInrFromPaise(principalPaiseSubmitted)}
               </p>
             </div>
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
-              <p className="font-semibold text-slate-800">
-                Interest Projection ({interestResult.day_count_convention})
+              <p className="text-slate-500">Estimated Transaction Fee</p>
+              <p className="mt-1 text-base font-semibold text-slate-900">
+                {formatInrFromPaise(feeResult.fee_paise)}
               </p>
-              <p className="mt-1 text-slate-600">
-                Interest: <span className="font-semibold text-slate-900">₹{interestResult.interest_inr}</span> ({interestResult.interest_paise} paise)
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                Net after fee: {formatInrFromPaise(feeResult.net_amount_paise)}
               </p>
-              <p className="text-slate-600">
-                Maturity Value:{" "}
-                <span className="font-semibold text-slate-900">{formatInrFromPaise(interestResult.maturity_paise)}</span>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+              <p className="text-slate-500">
+                Estimated Interest ({interestResult.day_count_convention})
+              </p>
+              <p className="mt-1 text-base font-semibold text-slate-900">
+                {formatInrFromPaise(interestResult.interest_paise)}
+              </p>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+              <p className="text-slate-500">Total Amount Including Interest</p>
+              <p className="mt-1 text-base font-semibold text-[#0f2942]">
+                {formatInrFromPaise(interestResult.maturity_paise)}
               </p>
             </div>
           </div>
         ) : null}
+
+        <p className="text-xs text-slate-500">
+          For estimation purposes only. No funds will be deducted or credited.
+        </p>
       </CardContent>
     </Card>
   );
 }
 
 export default function OperationsOverviewPage() {
-  const { data: user } = useAuth();
+  const { data: user, isLoading: authLoading } = useAuth();
   const role = user?.role;
   const roleConfig = getRoleConfig(role);
 
@@ -282,7 +308,7 @@ export default function OperationsOverviewPage() {
     enabled: role === "platform_admin",
   });
 
-  if (overviewQuery.isLoading) {
+  if (authLoading || !user || overviewQuery.isLoading) {
     return <p className="text-sm text-slate-600">Loading {roleConfig.consoleTitle.toLowerCase()}...</p>;
   }
 
@@ -560,7 +586,7 @@ export default function OperationsOverviewPage() {
               <CardTitle className="flex items-center gap-2 text-base">
                 <AlertTriangle className="h-4 w-4 text-amber-600" /> Recent Risk Alerts
               </CardTitle>
-              <CardDescription>Rule-based FastAPI + DB risk triage signals.</CardDescription>
+              <CardDescription>Rule-based transaction risk triage signals.</CardDescription>
             </CardHeader>
             <CardContent className="divide-y divide-slate-100">
               {am.recentRiskAlerts.length === 0 ? (
@@ -617,7 +643,7 @@ export default function OperationsOverviewPage() {
         <div>
           <h2 className="text-xl font-semibold text-slate-900">Finance Administration Overview</h2>
           <p className="text-sm text-slate-600">
-            Double-entry treasury flows, refunds, reversals, holds, settlements, and Python Decimal tools.
+            Double-entry treasury flows, refunds, reversals, holds, settlements, and financial estimation tools.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -698,7 +724,7 @@ export default function OperationsOverviewPage() {
         </Card>
       </div>
 
-      <PythonCalculationPanel />
+      <FinancialCalculatorPanel />
 
       <Card>
         <CardHeader>

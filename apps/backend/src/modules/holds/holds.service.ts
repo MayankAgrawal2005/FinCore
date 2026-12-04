@@ -319,6 +319,7 @@ async function terminateHoldWithoutTransfer(params: {
       account_id: string;
       wallet_id: string;
       wallet_user_id: string;
+      initiated_by_user_id: string;
       wallet_code: string;
       destination_wallet_id: string | null;
       amount_paise: string;
@@ -329,8 +330,8 @@ async function terminateHoldWithoutTransfer(params: {
       created_at: string;
     }>(
       `SELECT h.id, h.hold_reference, h.account_id, h.wallet_id, w.user_id AS wallet_user_id,
-              w.wallet_code, h.destination_wallet_id, h.amount_paise::text, h.currency, h.status,
-              h.reason, h.expires_at, h.created_at
+              h.initiated_by_user_id, w.wallet_code, h.destination_wallet_id, h.amount_paise::text,
+              h.currency, h.status, h.reason, h.expires_at, h.created_at
        FROM fincore.holds h
        JOIN fincore.wallets w ON w.id = h.wallet_id
        WHERE h.id = $1
@@ -346,6 +347,13 @@ async function terminateHoldWithoutTransfer(params: {
     const isStaff = params.actorRole === "finance_admin";
     if (!isStaff && (params.actorRole !== "customer" || hold.wallet_user_id !== params.actorUserId)) {
       throw new AppError(403, "FORBIDDEN", "You do not have permission to modify this hold");
+    }
+    if (!isStaff && hold.initiated_by_user_id !== params.actorUserId) {
+      throw new AppError(
+        403,
+        "FORBIDDEN",
+        "Administrative holds can only be released or modified by Finance Administrators"
+      );
     }
     if (params.requirePastExpiry && !isStaff) {
       throw new AppError(403, "FORBIDDEN", "Only Finance Administrators can manually expire holds");

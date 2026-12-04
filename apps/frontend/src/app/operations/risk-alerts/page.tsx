@@ -75,7 +75,7 @@ export default function OperationsRiskAlertsPage() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-[#0f2942]">Risk Alerts</h1>
         <p className="text-sm text-slate-600">
-          Rule-based simulated scoring and triage queue backed by the Python risk service.
+          Rule-based transaction risk scoring and investigation queue.
         </p>
       </div>
 
