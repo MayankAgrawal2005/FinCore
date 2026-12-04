@@ -11,7 +11,7 @@ import {
 import { runSeed } from "../src/database/seed.js";
 import { processNotificationDelivery } from "../src/modules/notifications/notifications.service.js";
 import { reconcileLedgerAccounts } from "../src/modules/reconciliation/reconciliation.service.js";
-import { expireOverdueHolds } from "../src/workers/worker.js";
+import { expireOverdueHolds, recoverPendingNotifications } from "../src/workers/worker.js";
 
 const TEST_DEMO_PASSWORD = "TestDemoPassword123!";
 const TEST_WEBHOOK_SECRET = "whsec_test_fincore_sandbox_verification_secret_123";
@@ -509,6 +509,34 @@ describe("Assessments 06, 07, 08 & 12 Consistency, Risk, Webhooks & Workers inte
         message: "Mocked Twilio guard check",
       });
       expect(smsRes.status).toBe("sandbox_skipped");
+
+      // 7. PostgreSQL notification recovery sweep processes stale queued jobs idempotently after Redis restart/sleep
+      const pool = getDatabasePool()!;
+      const staleInsert = await pool.query<{ id: string }>(
+        `INSERT INTO fincore.notification_jobs (
+           channel, recipient, event_type, idempotency_key, status, payload, updated_at
+         )
+         VALUES (
+           'email',
+           'aarav.customer@fincore.demo',
+           'RECOVERY_NOTICE',
+           'notif-pg-recovery-test-1',
+           'queued',
+           $1::jsonb,
+           NOW() - INTERVAL '2 minutes'
+         )
+         RETURNING id`,
+        [JSON.stringify({ subject: "Recovery Notice", message: "Recovered from PG" })]
+      );
+      const recoveredCount = await recoverPendingNotifications();
+      expect(recoveredCount).toBeGreaterThanOrEqual(1);
+      const recoveredRow = await pool.query<{ status: string }>(
+        `SELECT status FROM fincore.notification_jobs WHERE id = $1`,
+        [staleInsert.rows[0].id]
+      );
+      expect(recoveredRow.rows[0]?.status).toBe("sent");
+      const replayRecovery = await recoverPendingNotifications();
+      expect(replayRecovery).toBe(0);
 
       const reconAfter = await reconcileLedgerAccounts();
       expect(reconAfter.isBalanced).toBe(true);

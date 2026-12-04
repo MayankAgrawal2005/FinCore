@@ -63,6 +63,7 @@ Running **two separate Render Free Web Services** (one for Express, one for Fast
 | **Instance Type** | Free (`512 MB RAM`, `0.1 CPU`) |
 | **Start Command** | *(leave blank — uses `CMD ["node", "scripts/render-start.mjs"]` in `Dockerfile.render`)* |
 | **Health Check Path** | `/health` |
+| **Shell / Pre-Deploy** | Not supported on Render Free plan — run migrations & initial seeding from local Windows PowerShell (Section 6) |
 | **Secret File** | Path `/etc/secrets/supabase-ca.crt` -> paste contents of local `certs/prod-ca-2021.crt` |
 | **Dependencies** | Supabase PostgreSQL + Render Key Value Free instance (provisioned first) |
 
@@ -197,16 +198,29 @@ Inherits `NODE_ENV`, `DATABASE_URL`, `DATABASE_SSL_MODE`, `DATABASE_SSL_CA_PATH`
 3. **Database Schema & Environment Isolation:**
    - Do **not** run Vitest/Playwright tests against Supabase (`TEST_DATABASE_URL` stays local Docker port `5433` or ephemeral CI Postgres).
    - FinCore stores all domain tables in the isolated `fincore` schema so Supabase PostgREST (`public` schema) does not auto-expose financial tables. Also ensure Supabase Data API stays restricted or RLS/privileges deny `anon`/`authenticated` Supabase roles access to `fincore.*`.
-4. **Migrations & Synthetic Seed Commands** *(run from Render Web Shell or locally pointing `DATABASE_URL` at Supabase with `NODE_ENV=production` — only if deploying a fresh DB; do **NOT** reset/overwrite an already seeded dev DB):*
-   ```bash
-   # Verify TLS connectivity (SELECT 1)
-   node apps/backend/dist/database/check.js
+4. **Migrations & Synthetic Seed Commands (Windows PowerShell — No Render Free Shell):**
+   Because Render Free web services do **not** provide interactive Shell access or Pre-Deploy Commands, run migrations and optional initial synthetic seeding from your local Windows PowerShell against your **dedicated deployment Supabase database URL** (keeping your existing local/development `.env` and `TEST_DATABASE_URL` untouched). Never seed real PII or re-run seed reset logic against a live database with existing user data.
 
-   # Apply pending migrations idempotently
+   ```powershell
+   # 1. Compile backend JS once so database scripts run identically to production
+   npm run build --workspace=@fincore/backend
+
+   # 2. Scope target deployment DB strictly to the current PowerShell process
+   $env:NODE_ENV = "production"
+   $env:DATABASE_URL = "postgresql://postgres.<deploy-ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres"
+   $env:DATABASE_SSL_MODE = "verify-full"
+   $env:DATABASE_SSL_CA_PATH = "./certs/prod-ca-2021.crt"
+
+   # 3. Verify TLS connectivity (SELECT 1) and apply pending migrations idempotently
+   node apps/backend/dist/database/check.js
    node apps/backend/dist/database/migrate.js up
 
-   # Seed demo accounts & initial simulated funding idempotently (ONLY if empty/desired)
-   DEMO_USER_PASSWORD="<strong-demo-password>" node apps/backend/dist/database/seed.js
+   # 4. OPTIONAL — First-time fresh deployment DB only: seed synthetic demo accounts + balances
+   $env:DEMO_USER_PASSWORD = "<strong-unique-demo-password>"
+   node apps/backend/dist/database/seed.js
+
+   # 5. Clear temporary credentials from the PowerShell session immediately
+   Remove-Item Env:DATABASE_URL, Env:DEMO_USER_PASSWORD, Env:NODE_ENV, Env:DATABASE_SSL_MODE, Env:DATABASE_SSL_CA_PATH -ErrorAction SilentlyContinue
    ```
 
 ---
@@ -254,7 +268,7 @@ Cross-domain deployments (`*.vercel.app` + `*.onrender.com`) fail with `SameSite
 ## 10. Free-Tier Limitations
 
 1. **Render Cold Starts:** After 15 minutes idle, the Render Web Service sleeps; the first request takes ~30–60s to start Uvicorn + Express + Worker (browser requests or Razorpay webhooks arriving during cold wake may see a transient initial delay; Razorpay retries failed webhooks automatically).
-2. **Render Compute/Memory Ceiling:** `512 MB RAM`, `0.1 CPU`. Concurrent heavy builds or large Playwright runs should not run inside the container; baseline container measurement showed `128.3 MiB` RSS for Uvicorn (`--workers 1`) + Express + Worker, leaving ~383 MiB headroom within Render's `512 MB` free limit.
+2. **Render Compute/Memory Ceiling:** `512 MB RAM`, `0.1 CPU`. Concurrent heavy builds or large Playwright runs should not run inside the container; verified live under `docker run --memory=512m` running Uvicorn (`127.0.0.1:8000`) + Express (`0.0.0.0:10000`) + BullMQ worker at **`127.1 MiB / 512 MiB` (`24.83%`)**, leaving ~385 MiB headroom.
 3. **Volatile Redis (Render Key Value Free):** Restarts clear Redis queue state; PostgreSQL `recoverPendingNotifications()` catches up pending emails/SMS on boot/60s ticks while idle intervals pause during sleep.
 4. **Dynamic Preview Origins:** Default `FRONTEND_URL` allows your main `https://<app>.vercel.app` domain. Add preview URLs explicitly to `CORS_ALLOWED_ORIGINS` only if testing temporary Vercel preview branches.
 5. **External Sandbox Limits:** Simulated INR only; Mailtrap inbox cap; Twilio trial verified-number restriction; Render free `.onrender.com` shared domain (no custom apex domain required).
@@ -341,7 +355,7 @@ psql "$DRILL_DATABASE_URL" -v ON_ERROR_STOP=1 -f fincore_restore.sql
   - `npm run typecheck`: PASS (`0` errors)
   - `npm run lint`: PASS (`0` errors; `1` pre-existing warning in `apps/frontend/src/app/page.tsx:3` from `1f35e28`)
   - `npm run test:frontend`: PASS (`12` files passed, `26` tests passed)
-  - `npm run test:backend`: PASS (`9` files passed, `33` tests passed against isolated `TEST_DATABASE_URL`)
+  - `npm run test:backend`: `9` files / `33` tests passed prior to final test additions; targeted readiness run after final edits passed `tests/health.test.ts` (`7` passed), `tests/assessment04.integration.test.ts` (`3` passed), and `tests/assessment08.integration.test.ts` (`4` passed) against isolated `TEST_DATABASE_URL` with mocked external HTTP calls (zero Mailtrap/Twilio/Razorpay sandbox quota consumed)
   - `npm run test:analytics`: PASS (`7` pytest tests passed in `2.28s`)
-  - `docker build -f Dockerfile.render`: PASS (`547 MB` image; live container `128.3 MiB` RAM)
+  - `docker build -f Dockerfile.render` under `--memory=512m`: PASS (`547 MB` image; `/ready` `200` with `postgres: ok`, `redis: ok`, `analytics: ok`; live container **`127.1 MiB / 512 MiB` (`24.83%`)**; verified `Access-Control-Allow-Origin` and `Cache-Control: no-store, no-cache, must-revalidate, private`)
 - **Latest Playwright E2E Suite (Verified on `151fbe2`):** `8 passed (25.0s)` covering all 5 RBAC roles, Holds & Settlements, Financial Calculator, cross-session customer held-balance transfer enforcement, statements, and refunds against isolated `TEST_DATABASE_URL`.

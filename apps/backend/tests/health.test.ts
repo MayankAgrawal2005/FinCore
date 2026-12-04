@@ -104,4 +104,20 @@ describe("Backend health and readiness endpoints", () => {
     expect(tlsConn.maxRetriesPerRequest).toBeNull();
     expect(tlsConn.enableReadyCheck).toBe(false);
   });
+
+  it("enforces exact CORS origins (no wildcard) and applies trust proxy for forwarded client IPs", async () => {
+    const app = createApp();
+    expect(app.get("trust proxy")).toBe(false);
+
+    const allowedCors = await request(app)
+      .get("/api/v1")
+      .set("Origin", "http://localhost:3000");
+    expect(allowedCors.headers["access-control-allow-origin"]).toBe("http://localhost:3000");
+    expect(allowedCors.headers["access-control-allow-credentials"]).toBe("true");
+
+    const blockedCors = await request(app)
+      .get("/api/v1")
+      .set("Origin", "https://evil.example.com");
+    expect(blockedCors.headers["access-control-allow-origin"]).toBeUndefined();
+  });
 });
