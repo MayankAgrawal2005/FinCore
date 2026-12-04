@@ -187,8 +187,12 @@ export async function executeRefund(
     }
 
     const lockOrder = [originalSenderWallet.account_id, originalRecipientWallet.account_id].sort();
-    const lockedAccounts = await client.query<{ id: string; balance_paise: string }>(
-      `SELECT id, balance_paise::text
+    const lockedAccounts = await client.query<{
+      id: string;
+      balance_paise: string;
+      held_balance_paise: string;
+    }>(
+      `SELECT id, balance_paise::text, held_balance_paise::text
        FROM fincore.accounts
        WHERE id = ANY($1::uuid[])
        ORDER BY id ASC
@@ -202,11 +206,13 @@ export async function executeRefund(
     if (!recipientAccount) {
       throw new AppError(500, "ACCOUNT_STATE_ERROR", "Recipient ledger account missing");
     }
-    if (BigInt(recipientAccount.balance_paise) < refundAmount) {
+    const availableRecipientBalance =
+      BigInt(recipientAccount.balance_paise) - BigInt(recipientAccount.held_balance_paise);
+    if (availableRecipientBalance < refundAmount) {
       throw new AppError(
         400,
         "INSUFFICIENT_FUNDS",
-        "Original recipient wallet has insufficient simulated funds for this refund"
+        "Original recipient wallet has insufficient available simulated funds for this refund"
       );
     }
 

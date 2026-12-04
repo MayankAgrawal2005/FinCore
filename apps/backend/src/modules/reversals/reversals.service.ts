@@ -177,8 +177,12 @@ export async function executeReversal(
     }
 
     const lockOrder = [originalSenderWallet.account_id, originalRecipientWallet.account_id].sort();
-    const lockedAccounts = await client.query<{ id: string; balance_paise: string }>(
-      `SELECT id, balance_paise::text
+    const lockedAccounts = await client.query<{
+      id: string;
+      balance_paise: string;
+      held_balance_paise: string;
+    }>(
+      `SELECT id, balance_paise::text, held_balance_paise::text
        FROM fincore.accounts
        WHERE id = ANY($1::uuid[])
        ORDER BY id ASC
@@ -192,11 +196,13 @@ export async function executeReversal(
     if (!recipientAccount) {
       throw new AppError(500, "ACCOUNT_STATE_ERROR", "Recipient ledger account missing");
     }
-    if (BigInt(recipientAccount.balance_paise) < reversalAmount) {
+    const availableRecipientBalance =
+      BigInt(recipientAccount.balance_paise) - BigInt(recipientAccount.held_balance_paise);
+    if (availableRecipientBalance < reversalAmount) {
       throw new AppError(
         400,
         "INSUFFICIENT_FUNDS",
-        "Recipient account has insufficient simulated funds for this reversal"
+        "Recipient account has insufficient available simulated funds for this reversal"
       );
     }
 

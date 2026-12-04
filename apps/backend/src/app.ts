@@ -12,14 +12,17 @@ import { createBeneficiariesRouter } from "./modules/beneficiaries/beneficiaries
 import { createCustomerRouter } from "./modules/customer/customer.routes.js";
 import { createDisputesRouter } from "./modules/disputes/disputes.routes.js";
 import { createHealthRouter, type ReadinessChecks } from "./modules/health/health.routes.js";
+import { createHoldsRouter } from "./modules/holds/holds.routes.js";
 import { createOperationsRouter } from "./modules/operations/operations.routes.js";
 import { createPaymentIntentsRouter } from "./modules/payment-intents/payment-intents.routes.js";
+import { createReconciliationRouter } from "./modules/reconciliation/reconciliation.routes.js";
 import { createRefundsRouter } from "./modules/refunds/refunds.routes.js";
 import {
   createReversalsRouter,
   createTransactionReversalHandler,
   reversalAuthMiddleware,
 } from "./modules/reversals/reversals.routes.js";
+import { createSettlementsRouter } from "./modules/settlements/settlements.routes.js";
 import { createStatementsRouter } from "./modules/statements/statements.routes.js";
 import { createTransactionsRouter } from "./modules/transactions/transactions.routes.js";
 import { createTransfersRouter } from "./modules/transfers/transfers.routes.js";
@@ -73,7 +76,7 @@ export function createApp(options: AppOptions = {}): Express {
     res.status(200).json({
       service: "fincore-backend",
       apiVersion: "v1",
-      status: "assessment-02-ready",
+      status: "assessment-03-ready",
       simulatedPlatform: true,
       docsUrl: "/api/docs",
       requestId: req.requestId ?? null,
@@ -91,6 +94,9 @@ export function createApp(options: AppOptions = {}): Express {
   );
   app.use("/api/v1/transactions", createTransactionsRouter());
   app.use("/api/v1/payment-intents", createPaymentIntentsRouter());
+  app.use("/api/v1/holds", createHoldsRouter());
+  app.use("/api/v1/settlements", createSettlementsRouter());
+  app.use("/api/v1/reconciliation", createReconciliationRouter());
   app.use("/api/v1/refunds", createRefundsRouter());
   app.use("/api/v1/reversals", createReversalsRouter());
   app.use("/api/v1/disputes", createDisputesRouter());

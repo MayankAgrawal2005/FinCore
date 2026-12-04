@@ -166,8 +166,12 @@ export async function executeTransfer(input: ExecuteTransferInput): Promise<Tran
 
     // Deterministic row locking on accounts to avoid deadlocks under concurrent transfers
     const lockOrder = [sender.account_id, recipient.account_id].sort();
-    const lockedAccounts = await client.query<{ id: string; balance_paise: string }>(
-      `SELECT id, balance_paise::text
+    const lockedAccounts = await client.query<{
+      id: string;
+      balance_paise: string;
+      held_balance_paise: string;
+    }>(
+      `SELECT id, balance_paise::text, held_balance_paise::text
        FROM fincore.accounts
        WHERE id = ANY($1::uuid[])
        ORDER BY id ASC
@@ -180,9 +184,14 @@ export async function executeTransfer(input: ExecuteTransferInput): Promise<Tran
       throw new AppError(500, "ACCOUNT_STATE_ERROR", "Sender ledger account missing");
     }
 
-    const availableBalance = BigInt(senderAccount.balance_paise);
+    const availableBalance =
+      BigInt(senderAccount.balance_paise) - BigInt(senderAccount.held_balance_paise);
     if (availableBalance < amount) {
-      throw new AppError(400, "INSUFFICIENT_FUNDS", "Insufficient simulated wallet balance for this transfer");
+      throw new AppError(
+        400,
+        "INSUFFICIENT_FUNDS",
+        "Insufficient available simulated wallet balance for this transfer"
+      );
     }
 
     const reference = `TXN-${Date.now()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
