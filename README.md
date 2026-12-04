@@ -4,31 +4,33 @@
 
 ## 1. Project Overview
 
-FinCore simulates a digital finance platform where customers can manage wallets, add beneficiaries, execute transfers, review statements, and raise disputes, while operations staff investigate suspicious activity and reconcile payment-provider events.
+FinCore simulates a digital finance platform where customers can manage wallets (with Total, Available, and Held balance visibility), add beneficiaries, execute atomic transfers, review statements/CSV exports, create Razorpay test-mode top-up intents, and raise disputes, while role-separated operations staff investigate risk alerts, manage holds & settlements, process refunds/reversals, and verify double-entry ledger reconciliation.
 
 - **Authoritative Requirements:** [REQUIREMENTS.md](REQUIREMENTS.md)
 - **Engineering Rules & Git Workflow:** [AGENTS.md](AGENTS.md)
 - **Assessment Progress Tracker:** [PROGRESS.md](PROGRESS.md)
+- **Zero-Cost Cloud Deployment Guide (Vercel + Render + Supabase):** [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md)
+- **Technical & Testing Reports (PDF):** [docs/reports/](docs/reports/)
 
 ## 2. Technology Stack
 
 | Layer | Technology |
 |---|---|
-| Frontend | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, TanStack Query, React Hook Form, Zod, Lucide React, shadcn/ui foundation |
+| Frontend | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, TanStack Query, React Hook Form, Zod, Lucide React |
 | Core API | Node.js, Express.js, TypeScript, Zod, Helmet, CORS, Pino, Swagger/OpenAPI |
-| Database | PostgreSQL via `pg` + `node-pg-migrate` (Supabase cloud dev DB; isolated local PostgreSQL for tests) |
-| Python Service | Python 3, FastAPI, Uvicorn, Pydantic, `pydantic-settings`, HTTPX |
+| Database | PostgreSQL via `pg` + `node-pg-migrate` (isolated local Docker PostgreSQL or Supabase Session Pooler) |
+| Python Service | Python 3.11+, FastAPI, Uvicorn, Pydantic (`Decimal`), `pydantic-settings`, HTTPX |
 | Cache & Jobs | Redis, `ioredis`, BullMQ |
 | Testing | Vitest, React Testing Library, Supertest, pytest, Playwright |
-| DevOps | Git, GitHub, Docker Compose, GitHub Actions |
+| DevOps | Git, GitHub, Docker Compose, GitHub Actions, Caddy / Render / Vercel |
 
 ## 3. Architecture Overview
 
-- **Next.js Frontend (`apps/frontend`, port `3000`)**: User interface consuming Express API endpoints. Contains no database credentials or server secrets.
-- **Express Core API (`apps/backend`, port `5000`)**: System of record for business logic, authorization, PostgreSQL transactions, BullMQ jobs, and API versioning (`/api/v1`). Proxies health/calculation calls to FastAPI with timeouts and request IDs (`x-request-id`).
-- **FastAPI Analytics Service (`apps/analytics`, port `8000`)**: Bounded internal calculation and risk-analytics service. Does not write directly to the ledger.
-- **PostgreSQL**: Primary relational store (Supabase for cloud development; isolated local PostgreSQL on host port `5433` for automated tests).
-- **Redis (`6379`)**: Cache and BullMQ backing store (never the source of financial truth).
+- **Next.js Frontend (`apps/frontend`, port `3000`)**: User interface consuming Express API endpoints (with production same-origin `/api/*` rewrite support in `apps/frontend/next.config.ts`). Contains no database credentials or server secrets.
+- **Express Core API (`apps/backend`, port `5000`)**: System of record for business logic, server-side 5-role RBAC, HttpOnly JWT + rotating refresh sessions + CSRF, PostgreSQL transactions, BullMQ jobs, and API versioning (`/api/v1`). Proxies health/calculation/risk calls to FastAPI with timeouts and request IDs (`x-request-id`).
+- **FastAPI Analytics Service (`apps/analytics`, port `8000`)**: Bounded internal `Decimal` financial calculation and rule-based decision-support risk service. Does not write directly to the ledger.
+- **PostgreSQL**: Authoritative double-entry ledger store (`fincore` schema, 19 tables across migrations `001`–`006`).
+- **Redis (`6379`)**: Cache and BullMQ backing store (never the source of financial truth; stale `fincore.notification_jobs` recover automatically from PostgreSQL).
 
 ## 4. Repository Structure
 
@@ -36,46 +38,41 @@ FinCore simulates a digital finance platform where customers can manage wallets,
 FinCore/
   apps/
     frontend/             # Next.js App Router UI (port 3000)
-    backend/              # Express TypeScript Core API (port 5000)
+    backend/              # Express TypeScript Core API & BullMQ worker (port 5000)
       src/
         config/           # Zod env validation & OpenAPI spec
-        database/         # pg pool, TLS config, SELECT 1 check, migration runner
-        middleware/       # Request ID, Pino logger, 404 & error handlers
-        modules/          # Feature modules (health/readiness in Phase 00)
-        workers/          # Redis & BullMQ foundation
-        utils/            # Logger, AppError, FastAPI HTTP client
-      tests/              # Backend Vitest + Supertest tests
+        database/         # pg pool, TLS config, SELECT 1 check, migrate & synthetic seed
+        middleware/       # Auth/JWT/CSRF/RBAC, rate-limiter, request ID, Pino logger, errors
+        modules/          # 20 domain modules (transfers, holds, settlements, webhooks, etc.)
+        workers/          # Redis & BullMQ queue producer, worker, hold expiry, PG recovery
+        utils/            # Logger, AppError, money formatting, FastAPI HTTP client
+      tests/              # Backend Vitest + Supertest integration & unit suites
     analytics/            # Python FastAPI service (port 8000)
-      app/                # FastAPI entrypoint & Pydantic settings
-      tests/              # pytest health/readiness tests
+      app/                # main.py, calculations.py, risk.py, config.py
+      tests/              # pytest calculation, risk & telemetry regression tests
       requirements.txt    # Pinned Python dependencies
   database/
-    migrations/           # node-pg-migrate migrations (added in Assessment 01+)
-    seeds/                # Synthetic seed data (added in Assessment 01+)
-  tests/e2e/              # Playwright end-to-end tests
-  docs/                   # Assessments, architecture diagrams, evidence, incidents
-  postman/                # Postman collections (Assessment 13)
-  scripts/                # Cross-platform dev & Python runner scripts
-  .github/                # PR checks workflow & PR template
-  docker-compose.yml      # Local Redis (6379) & isolated test PostgreSQL (5433)
-  .env.example            # Root placeholder environment reference
+    migrations/           # node-pg-migrate SQL migrations (001 through 006)
+  tests/e2e/              # Playwright end-to-end multi-role tests
+  docs/                   # Assessments 01–15, diagrams, evidence, incidents, reports
+  postman/                # Postman collections & environment
+  scripts/                # Dev runner, Python runner, Render supervisor, backup drill
+  .github/                # PR checks & release GitHub Actions workflows
+  Dockerfile.render       # Single-container Render deployment image
+  docker-compose.yml      # Local Redis (6379), test PostgreSQL (5433) & full-stack profile
+  DEPLOYMENT_GUIDE.md     # Complete Vercel + Render + Supabase + Redis setup guide
 ```
 
-## 5. Prerequisites & Verified Local Versions
+## 5. Prerequisites
 
-Verified on Windows development machine during Phase 00 setup:
-
-| Tool | Verified Version | Status |
+| Tool | Recommended / Tested Version | Notes |
 |---|---|---|
-| Node.js | `v22.18.0` | Installed |
-| npm | `10.9.3` | Installed |
-| Python | `3.11.8` | Installed |
-| pip | `24.0` | Installed |
-| Git | `2.41.0.windows.3` | Installed |
-| Docker | `29.10.1` | Installed & running |
-| Docker Compose | `v5.8.1` | Installed & running |
+| Node.js | `v20+` (tested `v22.18.0`) | `>= 20.0.0` required |
+| npm | `10+` (tested `10.9.3`) | Workspaces use root `package-lock.json` |
+| Python | `3.11+` (tested `3.11.8`) | Virtual environment at `apps/analytics/.venv` |
+| Docker & Compose | Docker Desktop / Engine | Needed for local Redis (`6379`) and test Postgres (`5433`) |
 
-## 6. Installation Commands (Windows PowerShell)
+## 6. Installation Commands
 
 1. Install Node.js workspace dependencies from the repository root:
 
@@ -85,98 +82,126 @@ npm install
 
 2. Create and populate the Python virtual environment for `apps/analytics`:
 
+**Windows PowerShell:**
 ```powershell
 python -m venv apps\analytics\.venv
-.\apps\analytics\.venv\Scripts\Activate.ps1
-pip install -r apps\analytics\requirements.txt
+.\apps\analytics\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\apps\analytics\.venv\Scripts\pip.exe install -r apps\analytics\requirements.txt
 ```
 
-To deactivate the Python virtual environment later:
+**macOS / Linux:**
+```bash
+python3 -m venv apps/analytics/.venv
+./apps/analytics/.venv/bin/pip install --upgrade pip
+./apps/analytics/.venv/bin/pip install -r apps/analytics/requirements.txt
+```
+
+3. *(Optional — required only if running Playwright E2E tests)* Install Playwright Chromium:
 
 ```powershell
-deactivate
+npx playwright install chromium
 ```
 
-## 7. Environment Configuration
+## 7. Environment Configuration (Required vs Optional)
 
 Never commit real `.env` files, credentials, tokens, or TLS keys. Only `.env.example` templates are tracked in Git.
 
-Each application loads its own configuration file:
+### Copy Templates
 
-| Application | File Loaded | Template | Notes |
-|---|---|---|---|
-| Express Backend | `apps/backend/.env` (falls back to root `.env`) | `apps/backend/.env.example` / `.env.example` | Server-only (`DATABASE_URL`, `TEST_DATABASE_URL`, `REDIS_URL`, `JWT_*`) |
-| Next.js Frontend | `apps/frontend/.env.local` | `apps/frontend/.env.example` | Public `NEXT_PUBLIC_*` variables only |
-| FastAPI Analytics | `apps/analytics/.env` | `apps/analytics/.env.example` | Service host, port, log level |
-
-Copy the templates locally:
-
+**Windows PowerShell:**
 ```powershell
 Copy-Item apps\backend\.env.example apps\backend\.env
 Copy-Item apps\frontend\.env.example apps\frontend\.env.local
 Copy-Item apps\analytics\.env.example apps\analytics\.env
 ```
 
-## 8. Supabase PostgreSQL Setup & Migrations
-
-1. Create a Supabase project for FinCore development.
-2. Do **not** use the public Supabase Data API or Supabase Auth to bypass Express authorization. Domain tables are placed in the dedicated `fincore` PostgreSQL schema.
-3. Obtain the PostgreSQL connection string:
-   - Use the **Direct connection** if your network supports IPv6, **or** the **Session Pooler** connection on port `5432`.
-4. Set `DATABASE_URL` and `DEMO_USER_PASSWORD` in `apps/backend/.env`.
-5. Keep TLS certificate verification enabled (`DATABASE_SSL_MODE=verify-full`). Download the Supabase root CA certificate locally (do not commit `.crt`/`.pem` files) and set `DATABASE_SSL_CA_PATH` if needed. Never set `rejectUnauthorized: false`.
-6. Verify database connectivity (`SELECT 1`):
-
-```powershell
-npm run db:check        # Supabase PostgreSQL (verified TLS)
-npm run db:check:test   # Isolated local Docker PostgreSQL (port 5433)
+**macOS / Linux:**
+```bash
+cp apps/backend/.env.example apps/backend/.env
+cp apps/frontend/.env.example apps/frontend/.env.local
+cp apps/analytics/.env.example apps/analytics/.env
 ```
 
-7. Run migrations and idempotent synthetic seeds (verify on local test DB first):
+### What Reviewers Must Set in Each `.env` File
 
-```powershell
-npm run db:migrate:test
-npm run db:seed:test
-npm run db:migrate
-npm run db:seed
-```
+1. **`apps/backend/.env`** *(Server-only — loaded automatically outside `NODE_ENV=test`)*:
+   - **`DATABASE_URL` (Required):**
+     - **Option A — Run 100% locally with Docker Compose (no Supabase account needed):**
+       ```env
+       DATABASE_URL=postgresql://fincore_test:fincore_test_password@localhost:5433/fincore_test
+       DATABASE_SSL_MODE=disable
+       ```
+     - **Option B — Supabase Cloud PostgreSQL:**
+       Use the Supabase **Session Pooler** URI (port `5432`) with `DATABASE_SSL_MODE=verify-full` and download your Supabase root CA file locally (e.g., `./certs/prod-ca-2021.crt`) into `DATABASE_SSL_CA_PATH`. Never set `rejectUnauthorized: false`.
+   - **`TEST_DATABASE_URL` (Required for running automated tests):**
+     Keep as `postgresql://fincore_test:fincore_test_password@localhost:5433/fincore_test` with `TEST_DATABASE_SSL_MODE=disable`. Automated tests only connect to `TEST_DATABASE_URL` and never reset `DATABASE_URL`.
+   - **`REDIS_URL` (Required):** `redis://localhost:6379` (matches Docker Compose Redis).
+   - **`JWT_ACCESS_SECRET` & `JWT_REFRESH_SECRET` (Required, >= 32 chars each):**
+     Replace placeholders with two distinct random strings (generate with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`).
+   - **`DEMO_USER_PASSWORD` (Required before `db:seed` / `db:seed:test`, >= 8 chars):**
+     Set any local password you want assigned to the seeded demo accounts (e.g., `FinCoreDemoPass123!`).
+   - **Sandbox Provider Variables (Optional for local review):**
+     Leave `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `MAILTRAP_*`, and `TWILIO_*` **blank** if you do not have sandbox keys. Core wallet transfers, holds, settlements, refunds, disputes, analytics, and automated tests work cleanly without them (`sandbox_skipped` logged for notifications; pending payment intents work locally). Live keys (`rzp_live_`, `sk_live_`) are strictly rejected.
 
-8. **Test database isolation:** Automated tests only read `TEST_DATABASE_URL` when `NODE_ENV=test` (with `TEST_DATABASE_SSL_MODE=disable` allowed only for localhost) and never touch `DATABASE_URL`.
+2. **`apps/frontend/.env.local`** *(Public client config only)*:
+   - `NEXT_PUBLIC_API_URL=http://localhost:5000`
+   - `BACKEND_INTERNAL_URL=` *(leave blank locally; set only on Vercel for cloud same-origin proxy)*
+   - `NEXT_PUBLIC_APP_ENV=development`
 
-## 9. Redis & Local Test PostgreSQL (Docker Compose)
+3. **`apps/analytics/.env`**:
+   - Defaults (`APP_ENV=development`, `HOST=0.0.0.0`, `PORT=8000`, `LOG_LEVEL=INFO`, `BACKEND_URL=http://localhost:5000`) work out of the box.
 
-When Docker Desktop and Docker Compose are installed and running:
+## 8. Database Infrastructure, Migrations & Demo Accounts
+
+1. Start local Redis (`6379`) and PostgreSQL (`5433`):
 
 ```powershell
 npm run infra:up
 npm run infra:ps
 ```
 
-This starts (bound to `127.0.0.1` localhost only):
-- **Redis** on `127.0.0.1:6379` (persistent `fincore_redis_data` volume)
-- **Isolated test PostgreSQL** on `127.0.0.1:5433` (persistent `fincore_postgres_test_data` volume, avoiding conflicts with port `5432`)
-
-To stop containers:
+2. Verify connectivity and apply migrations + synthetic demo seed:
 
 ```powershell
-npm run infra:down
+npm run db:check          # Checks DATABASE_URL (Option A or B above)
+npm run db:migrate        # Applies migrations 001–006 to fincore schema
+npm run db:seed           # Seeds synthetic demo accounts & initial INR ledger entries
 ```
 
-## 10. Running Locally
+*(If running against `TEST_DATABASE_URL` separately, use `npm run db:check:test`, `npm run db:migrate:test`, and `npm run db:seed:test`.)*
 
-Start all three services together from the repository root:
+### Seeded Synthetic Accounts (Password = your `DEMO_USER_PASSWORD`)
+
+| Role | Email | Wallet / Access Scope |
+|---|---|---|
+| Customer 1 | `aarav.customer@fincore.demo` | Wallet `FCW-100001` (simulated INR funded balance) |
+| Customer 2 | `priya.customer@fincore.demo` | Wallet `FCW-100002` (simulated INR funded balance) |
+| Support Agent | `support.agent@fincore.demo` | `/operations`, customer lookup, disputes management |
+| Operations Analyst | `ops.analyst@fincore.demo` | Risk alerts, financial reports, read-only holds/reconciliation |
+| Finance Admin | `finance.admin@fincore.demo` | Holds (create/release/capture/expire), settlements, refunds, reversals |
+| Platform Admin | `platform.admin@fincore.demo` | User/role governance, session revocation, audit & `/ready` health |
+
+## 9. Running Locally
+
+Start Frontend (`3000`), Express Backend (`5000`), and FastAPI Analytics (`8000`) together:
 
 ```powershell
 npm run dev
 ```
 
-Or run each service in its own PowerShell terminal:
+*(Optional)* Start the BullMQ background worker (notification delivery + overdue hold expiration sweep) in a second terminal:
 
 ```powershell
-npm run dev:frontend   # Next.js on http://localhost:3000
-npm run dev:backend    # Express on http://localhost:5000
-npm run worker --workspace=@fincore/backend  # BullMQ notification & hold-expiry worker
-npm run dev:analytics  # FastAPI on http://localhost:8000 (uses apps/analytics/.venv)
+npm run worker --workspace=@fincore/backend
+```
+
+Or run every service individually in separate terminals:
+
+```powershell
+npm run dev:frontend
+npm run dev:backend
+npm run dev:analytics
+npm run worker --workspace=@fincore/backend
 ```
 
 Or run the full containerized stack locally against isolated test services:
@@ -185,52 +210,51 @@ Or run the full containerized stack locally against isolated test services:
 docker compose --profile full-stack up -d --build
 ```
 
-To run FastAPI directly with an activated virtual environment:
+To stop Docker containers:
 
 ```powershell
-cd apps\analytics
-.\.venv\Scripts\Activate.ps1
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+npm run infra:down
 ```
 
-## 11. Health & Documentation URLs
+## 10. Health, UI & API URLs
 
-- Frontend landing / login / register: `http://localhost:3000`, `/login`, `/register`, `/status`
-- Customer portal: `/customer`, `/customer/wallet`, `/customer/beneficiaries`, `/customer/send`, `/customer/transactions`, `/customer/statements`, `/customer/payment-intents`, `/customer/disputes`, `/customer/security`
-- Operations portal (role-tailored staff consoles): `/operations`, `/operations/customers` (Support/Analyst/Finance), `/operations/transactions` (`finance_admin` refund/reversal actions), `/operations/adjustments` (`finance_admin`), `/operations/finance` (Holds, Settlements, Customer Balances & Reconciliation), `/operations/disputes` (`support_agent` mutations; Analyst/Finance read-only), `/operations/reports` (charts & Python ledger verification), `/operations/risk-alerts` (Analyst/Finance), `/operations/admin` (`platform_admin`), `/operations/audit` (`platform_admin`)
-- Webhook-only local proxy (for Razorpay Quick Tunnel testing): `node scripts/razorpay-webhook-proxy.mjs` (forwards only `POST /api/v1/webhooks/razorpay` on `127.0.0.1:5055` -> `5000`)
-- Backend liveness: `http://localhost:5000/health`
-- Backend readiness (PostgreSQL, Redis, Analytics): `http://localhost:5000/ready`
-- Backend API v1 metadata: `http://localhost:5000/api/v1` (auth/MFA/sessions, admin, accounts, wallets, beneficiaries, transfers, payment intents + Razorpay Test Checkout verification, holds, settlements, refunds, reversals, disputes, statements, reconciliation, calculations, risk alerts, raw-body webhooks at `/api/v1/webhooks/razorpay`)
-- Backend Swagger UI: `http://localhost:5000/api/docs`
-- Backend OpenAPI JSON: `http://localhost:5000/api/openapi.json`
-- Analytics liveness: `http://localhost:8000/health`
-- Analytics readiness: `http://localhost:8000/ready`
+- **Frontend Home, Auth & Status:** `http://localhost:3000`, `/login`, `/register`, `/status`
+- **Customer Portal:** `/customer`, `/customer/wallet`, `/customer/beneficiaries`, `/customer/send`, `/customer/transactions`, `/customer/statements`, `/customer/payment-intents`, `/customer/disputes`, `/customer/security`
+- **Staff Operations Console (Role-Separated):** `/operations`, `/operations/customers`, `/operations/transactions`, `/operations/adjustments`, `/operations/finance`, `/operations/disputes`, `/operations/reports`, `/operations/risk-alerts`, `/operations/admin`, `/operations/audit`
+- **Backend Health & Readiness:** `http://localhost:5000/health`, `http://localhost:5000/ready`
+- **Backend API & Swagger Docs:** `http://localhost:5000/api/v1`, `http://localhost:5000/api/docs`, `http://localhost:5000/api/openapi.json`
+- **Analytics Health & Readiness:** `http://localhost:8000/health`, `http://localhost:8000/ready`
+- **Local Webhook Proxy (optional manual Razorpay tunnel):** `node scripts/razorpay-webhook-proxy.mjs` (`127.0.0.1:5055` -> `POST /api/v1/webhooks/razorpay` on `5000`)
 
-## 12. Testing, Linting & Building
+## 11. Testing, Linting & Building
+
+Ensure `npm run infra:up` is running (`postgres-test` on `5433` and `redis` on `6379`) before backend or E2E suites. External Razorpay/Mailtrap/Twilio calls are mocked in automated tests so no external quotas are consumed.
 
 ```powershell
 npm run lint           # ESLint across frontend & backend
 npm run typecheck      # TypeScript checks across frontend & backend
-npm run test:frontend  # Frontend Vitest + React Testing Library
-npm run test:backend   # Backend Vitest + Supertest (uses isolated TEST_DATABASE_URL)
-npm run test:analytics # Analytics pytest (via apps/analytics/.venv)
-npm run test:e2e       # Playwright E2E customer journey (requires running app + test DB)
+npm run test:frontend  # Frontend Vitest + React Testing Library (12 files / 26 tests)
+npm run test:backend   # Backend Vitest + Supertest (9 files, isolated TEST_DATABASE_URL)
+npm run test:analytics # Analytics pytest (apps/analytics/.venv, 8 tests)
 npm test               # All Node + Python unit/integration tests
 npm run build          # Production builds for frontend & backend
-powershell -ExecutionPolicy Bypass -File scripts\backup-restore-drill.ps1  # Isolated DB backup & restore drill
+
+# Playwright E2E suite (--workers=1 required for clean DB reset between specs;
+# stop dev servers first or run on clean .next directory)
+npx playwright test --config=apps/frontend/playwright.config.ts --workers=1
+
+# Assessment 14 isolated AES-256 encrypted DB backup & restore drill
+powershell -ExecutionPolicy Bypass -File scripts\backup-restore-drill.ps1
 ```
 
-## 13. Git, Governance & Production Deployment Templates
+## 12. Cloud Deployment & Governance
 
-1. `main` is the protected base branch.
-2. Phases 00–03 were delivered on individual branches (`PR #1`–`PR #4`); Assessments 04–15 are consolidated on `feature/complete-fincore` for final review into `main`.
-3. Postman collections & environments live under `postman/`; Mermaid architecture & ER diagrams under `docs/architecture/diagrams.md`; controlled financial incident simulations under `docs/incidents/financial-incident-simulations.md`.
-4. Production deployment templates live in `docker-compose.prod.yml`, `deploy/caddy/Caddyfile`, `.env.staging.example`, and `.env.production.example`.
+- Zero-cost deployment instructions for **Vercel (Frontend)**, **Render Free Docker (`Dockerfile.render`)**, **Render Free Key Value**, and **Supabase Session Pooler** are documented in [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md).
+- Production VPS Compose & TLS proxy configs live in `docker-compose.prod.yml`, `deploy/caddy/Caddyfile`, `.env.staging.example`, and `.env.production.example`.
+- Postman collection & environment live under `postman/`; Mermaid diagrams under `docs/architecture/diagrams.md`; financial incident simulations under `docs/incidents/financial-incident-simulations.md`; PDF reports under `docs/reports/`.
 
-## 14. Known External Limitations
+## 13. Known Limitations
 
-- **Razorpay Test Mode & Webhook Secret:** Server-side Razorpay Test Mode orders (`rzp_test_*`) and checkout verification are active (`PAYMENT_PROVIDER=razorpay`). `RAZORPAY_WEBHOOK_SECRET` must be set identically in `apps/backend/.env` and Razorpay Dashboard (for `payment.captured`, `payment.failed`, `order.paid` -> `POST /api/v1/webhooks/razorpay`) before accepting remote webhooks; while unset, unsigned requests are rejected cleanly with `503`.
-- **Mailtrap & Twilio Trial Limits:** Mailtrap Sandbox email delivery is verified against inbox `5072060` (free-tier per-second throttling handled via BullMQ `attempts: 3`, `5s` exponential backoff). Twilio runs on an unpaid Trial account with `0` verified recipients; `TWILIO_TEST_RECIPIENT` is required before sending SMS so arbitrary customer numbers are never messaged (`sandbox_skipped` when unset).
-- **Public Cloud Hosting:** Live HTTPS reverse proxy deployment via Caddy awaits a cloud VM and domain DNS configuration.
-- **Dependency Advisories:** Phase 00 tracked breaking major upgrades (`next@16`, `zod@4`, `node-pg-migrate@9`); production Docker/CI configs keep dependency versions pinned and reproducible.
+- **Simulated Currency & Keys:** Only simulated INR balances and Razorpay Test Mode keys (`rzp_test_*`) are supported; live payment keys are rejected at configuration validation time.
+- **Sandbox Notifications:** Mailtrap captures emails strictly inside Mailtrap Sandbox; Twilio Trial SMS sends only when an explicitly authorized `TWILIO_TEST_RECIPIENT` is configured (otherwise records `sandbox_skipped`).
+- **Free-Tier Hosting Trade-Offs:** On Render Free, idle instances sleep after 15 minutes (~30–60s cold wake) and Redis is non-persistent; authoritative PostgreSQL tables (`fincore.notification_jobs`, `fincore.holds`) recover pending work on wakeup.
