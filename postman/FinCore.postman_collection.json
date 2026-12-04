@@ -1,0 +1,110 @@
+{
+  "info": {
+    "name": "FinCore Core Financial REST API (Simulated)",
+    "_postman_id": "fincore-a13-collection-v1",
+    "description": "Educational simulated digital wallet, double-entry ledger, holds, settlements, risk, and sandbox payment REST collection. Uses cookie sessions + CSRF header.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" },
+    { "key": "analyticsUrl", "value": "http://localhost:8000" },
+    { "key": "csrfToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Health & OpenAPI",
+      "item": [
+        { "name": "Backend Health", "request": { "method": "GET", "url": "{{baseUrl}}/health" } },
+        { "name": "Backend Readiness", "request": { "method": "GET", "url": "{{baseUrl}}/ready" } },
+        { "name": "OpenAPI Spec", "request": { "method": "GET", "url": "{{baseUrl}}/api/openapi.json" } },
+        { "name": "Analytics Health", "request": { "method": "GET", "url": "{{analyticsUrl}}/health" } }
+      ]
+    },
+    {
+      "name": "2. Auth & Security",
+      "item": [
+        {
+          "name": "Login (Customer / Staff)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"aarav.customer@fincore.demo\",\n  \"password\": \"{{demoPassword}}\"\n}" },
+            "url": "{{baseUrl}}/api/v1/auth/login"
+          }
+        },
+        { "name": "Current Session", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/auth/me" } },
+        {
+          "name": "Rotate Refresh Session",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "x-csrf-token", "value": "{{csrfToken}}" }],
+            "url": "{{baseUrl}}/api/v1/auth/refresh"
+          }
+        },
+        { "name": "List My Sessions", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/auth/sessions" } }
+      ]
+    },
+    {
+      "name": "3. Wallets, Transfers, Holds & Statements",
+      "item": [
+        { "name": "Get My Account", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/accounts/me" } },
+        { "name": "Get My Wallet", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/wallets/me" } },
+        {
+          "name": "Execute Simulated Transfer",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-csrf-token", "value": "{{csrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"recipientWalletCode\": \"FCW-100002\",\n  \"amountPaise\": \"25000\",\n  \"description\": \"Postman simulated transfer\",\n  \"idempotencyKey\": \"pm-xfer-{{$timestamp}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/transfers"
+          }
+        },
+        {
+          "name": "Create Active Hold",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-csrf-token", "value": "{{csrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amountPaise\": \"10000\",\n  \"destinationWalletCode\": \"FCW-100002\",\n  \"reason\": \"Simulated hold reservation\",\n  \"idempotencyKey\": \"pm-hold-{{$timestamp}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/holds"
+          }
+        },
+        { "name": "Get Statement", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/statements?page=1&limit=20" } },
+        { "name": "Export Statement CSV", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/statements/export" } }
+      ]
+    },
+    {
+      "name": "4. Payment Intents, Refunds, Reversals & Operations",
+      "item": [
+        {
+          "name": "Create Sandbox Top-Up Intent",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-csrf-token", "value": "{{csrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amountPaise\": \"50000\",\n  \"currency\": \"INR\",\n  \"idempotencyKey\": \"pm-pi-{{$timestamp}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/payment-intents"
+          }
+        },
+        { "name": "Ledger Reconciliation (Staff)", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/reconciliation" } },
+        { "name": "Risk Alerts Queue (Staff)", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/operations/risk-alerts" } },
+        { "name": "Operations Reports (Staff)", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/operations/reports" } }
+      ]
+    }
+  ]
+}
