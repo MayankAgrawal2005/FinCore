@@ -68,7 +68,11 @@ export async function processStripeWebhookEvent(params: {
   financialEffectApplied: boolean;
   transactionReference?: string;
 }> {
-  const secret = params.webhookSecretOverride ?? env.STRIPE_WEBHOOK_SECRET ?? process.env.STRIPE_WEBHOOK_SECRET;
+  const secret =
+    params.webhookSecretOverride ??
+    (env.NODE_ENV === "test" ? process.env.STRIPE_WEBHOOK_SECRET : undefined) ??
+    env.STRIPE_WEBHOOK_SECRET ??
+    process.env.STRIPE_WEBHOOK_SECRET;
   if (!secret) {
     throw new AppError(503, "WEBHOOK_SECRET_NOT_CONFIGURED", "Stripe sandbox webhook secret is not configured");
   }

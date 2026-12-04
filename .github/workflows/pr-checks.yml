@@ -92,7 +92,7 @@ jobs:
         run: npm audit --omit=dev --audit-level=critical || true
       - name: Secret pattern verification
         run: |
-          if git grep -n -E "(sk_live_|rk_live_|BEGIN RSA PRIVATE KEY|BEGIN OPENSSH PRIVATE KEY)" -- . ':(exclude)*.yml'; then
+          if git grep -n -E "(sk_live_[A-Za-z0-9]{10,}|rk_live_[A-Za-z0-9]{10,}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----)" -- . ':(exclude)*.yml'; then
             echo "Prohibited live key or private key material found"
             exit 1
           fi
@@ -102,7 +102,7 @@ jobs:
           docker build -f apps/backend/Dockerfile -t fincore-backend:ci .
           docker build -f apps/frontend/Dockerfile -t fincore-frontend:ci .
       - name: Scan backend image with Trivy
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: fincore-backend:ci
           format: table

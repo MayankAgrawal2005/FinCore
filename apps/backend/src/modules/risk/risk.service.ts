@@ -143,7 +143,10 @@ export async function evaluateAndPersistRiskAlert(params: {
 
   let evaluated: RiskEvaluationResult;
   try {
-    const response = await fetch(`${env.ANALYTICS_SERVICE_URL.replace(/\/$/, "")}/api/v1/risk/evaluate`, {
+    const analyticsBaseUrl =
+      (env.NODE_ENV === "test" ? process.env.ANALYTICS_SERVICE_URL : undefined) ??
+      env.ANALYTICS_SERVICE_URL;
+    const response = await fetch(`${analyticsBaseUrl.replace(/\/$/, "")}/api/v1/risk/evaluate`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
