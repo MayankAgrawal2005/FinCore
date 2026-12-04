@@ -88,10 +88,7 @@ export default function HomePage() {
             <a href="#portals" className="transition hover:text-[#0f2942]">
               Portals
             </a>
-            <Link href="/status" className="inline-flex items-center gap-1.5 transition hover:text-[#0f2942]">
-              <Activity className="h-3.5 w-3.5 text-emerald-600" />
-              System Status
-            </Link>
+           
           </div>
 
           <div className="flex items-center gap-3">
