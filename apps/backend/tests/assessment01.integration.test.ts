@@ -293,7 +293,7 @@ describe("Assessment 01 backend integration tests (isolated local test DB)", () 
 
     const aaravBalanceBefore = (await aarav.get("/api/v1/wallets/me")).body.wallet.balancePaise;
 
-    // Operations analyst logs in and updates dispute status
+    // Operations analyst logs in for overview & reports, but cannot mutate disputes (Support Agent only)
     const ops = request.agent(app);
     const loginOps = await ops.post("/api/v1/auth/login").send({
       email: "ops.analyst@fincore.demo",
@@ -310,9 +310,27 @@ describe("Assessment 01 backend integration tests (isolated local test DB)", () 
     expect(reportsRes.status).toBe(200);
     expect(reportsRes.body.report.completedCount).toBeGreaterThanOrEqual(4);
 
-    const resolveRes = await ops
+    const analystDisputeAttempt = await ops
       .patch(`/api/v1/operations/disputes/${disputeId}`)
       .set("x-csrf-token", csrfOps)
+      .send({
+        status: "resolved",
+        resolutionNote: "Unauthorized analyst attempt",
+      });
+    expect(analystDisputeAttempt.status).toBe(403);
+
+    // Support agent logs in and updates dispute status
+    const support = request.agent(app);
+    const loginSupport = await support.post("/api/v1/auth/login").send({
+      email: "support.agent@fincore.demo",
+      password: TEST_DEMO_PASSWORD,
+    });
+    expect(loginSupport.status).toBe(200);
+    const csrfSupport = loginSupport.body.csrfToken as string;
+
+    const resolveRes = await support
+      .patch(`/api/v1/operations/disputes/${disputeId}`)
+      .set("x-csrf-token", csrfSupport)
       .send({
         status: "resolved",
         resolutionNote: "Verified balanced ledger entries; closed without adjustment.",
@@ -325,9 +343,9 @@ describe("Assessment 01 backend integration tests (isolated local test DB)", () 
     expect(aaravBalanceAfter).toBe(aaravBalanceBefore);
 
     // Cannot transition from resolved -> in_review
-    const invalidTransition = await ops
+    const invalidTransition = await support
       .patch(`/api/v1/operations/disputes/${disputeId}`)
-      .set("x-csrf-token", csrfOps)
+      .set("x-csrf-token", csrfSupport)
       .send({ status: "in_review" });
     expect(invalidTransition.status).toBe(409);
 

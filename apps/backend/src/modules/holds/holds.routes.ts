@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { getDatabasePool } from "../../database/pool.js";
-import { requireAuth, requireCsrf, STAFF_ROLES } from "../../middleware/auth.js";
+import { requireAuth, requireCsrf, requireRoles } from "../../middleware/auth.js";
 import { AppError } from "../../utils/errors.js";
 import { captureHold, createHold, expireHold, releaseHold } from "./holds.service.js";
 
@@ -43,7 +43,7 @@ export function createHoldsRouter(): Router {
   const router = Router();
   router.use(requireAuth, requireCsrf);
 
-  router.post("/", async (req, res, next) => {
+  router.post("/", requireRoles("customer", "finance_admin"), async (req, res, next) => {
     try {
       const parsed = createHoldSchema.parse(req.body);
       const result = await createHold({
@@ -68,7 +68,7 @@ export function createHoldsRouter(): Router {
     }
   });
 
-  router.get("/", async (req, res, next) => {
+  router.get("/", requireRoles("customer", "operations_analyst", "finance_admin"), async (req, res, next) => {
     try {
       const query = listHoldsQuerySchema.parse(req.query);
       const pool = getDatabasePool();
@@ -76,7 +76,7 @@ export function createHoldsRouter(): Router {
         throw new AppError(503, "DATABASE_UNAVAILABLE", "Database is not configured");
       }
 
-      const isStaff = STAFF_ROLES.includes(req.user!.role);
+      const isStaff = req.user!.role === "operations_analyst" || req.user!.role === "finance_admin";
       const values: unknown[] = [];
       const conditions: string[] = [];
 
@@ -107,6 +107,7 @@ export function createHoldsRouter(): Router {
         wallet_id: string;
         wallet_code: string;
         destination_wallet_id: string | null;
+        destination_wallet_code: string | null;
         amount_paise: string;
         currency: string;
         status: string;
@@ -120,11 +121,13 @@ export function createHoldsRouter(): Router {
         updated_at: string;
       }>(
         `SELECT h.id, h.hold_reference, h.account_id, h.wallet_id, w.wallet_code,
-                h.destination_wallet_id, h.amount_paise::text, h.currency, h.status, h.reason,
+                h.destination_wallet_id, dst_w.wallet_code AS destination_wallet_code,
+                h.amount_paise::text, h.currency, h.status, h.reason,
                 h.expires_at, h.capture_transaction_id, h.captured_at, h.released_at, h.expired_at,
                 h.created_at, h.updated_at
          FROM fincore.holds h
          JOIN fincore.wallets w ON w.id = h.wallet_id
+         LEFT JOIN fincore.wallets dst_w ON dst_w.id = h.destination_wallet_id
          ${whereClause}
          ORDER BY h.created_at DESC
          LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
@@ -140,6 +143,7 @@ export function createHoldsRouter(): Router {
           walletId: row.wallet_id,
           walletCode: row.wallet_code,
           destinationWalletId: row.destination_wallet_id,
+          destinationWalletCode: row.destination_wallet_code,
           amountPaise: row.amount_paise,
           currency: row.currency,
           status: row.status,
@@ -164,7 +168,7 @@ export function createHoldsRouter(): Router {
     }
   });
 
-  router.get("/:id", async (req, res, next) => {
+  router.get("/:id", requireRoles("customer", "operations_analyst", "finance_admin"), async (req, res, next) => {
     try {
       const id = uuidParamSchema.parse(req.params.id);
       const pool = getDatabasePool();
@@ -180,6 +184,7 @@ export function createHoldsRouter(): Router {
         wallet_user_id: string;
         wallet_code: string;
         destination_wallet_id: string | null;
+        destination_wallet_code: string | null;
         amount_paise: string;
         currency: string;
         status: string;
@@ -193,11 +198,13 @@ export function createHoldsRouter(): Router {
         updated_at: string;
       }>(
         `SELECT h.id, h.hold_reference, h.account_id, h.wallet_id, w.user_id AS wallet_user_id,
-                w.wallet_code, h.destination_wallet_id, h.amount_paise::text, h.currency, h.status,
+                w.wallet_code, h.destination_wallet_id, dst_w.wallet_code AS destination_wallet_code,
+                h.amount_paise::text, h.currency, h.status,
                 h.reason, h.expires_at, h.capture_transaction_id, h.captured_at, h.released_at,
                 h.expired_at, h.created_at, h.updated_at
          FROM fincore.holds h
          JOIN fincore.wallets w ON w.id = h.wallet_id
+         LEFT JOIN fincore.wallets dst_w ON dst_w.id = h.destination_wallet_id
          WHERE h.id = $1`,
         [id]
       );
@@ -206,7 +213,8 @@ export function createHoldsRouter(): Router {
       if (!row) {
         throw new AppError(404, "HOLD_NOT_FOUND", "Hold not found");
       }
-      if (!STAFF_ROLES.includes(req.user!.role) && row.wallet_user_id !== req.user!.userId) {
+      const isStaffReader = req.user!.role === "operations_analyst" || req.user!.role === "finance_admin";
+      if (!isStaffReader && row.wallet_user_id !== req.user!.userId) {
         throw new AppError(403, "FORBIDDEN", "You do not have permission to view this hold");
       }
 
@@ -219,6 +227,7 @@ export function createHoldsRouter(): Router {
           walletId: row.wallet_id,
           walletCode: row.wallet_code,
           destinationWalletId: row.destination_wallet_id,
+          destinationWalletCode: row.destination_wallet_code,
           amountPaise: row.amount_paise,
           currency: row.currency,
           status: row.status,
@@ -237,7 +246,7 @@ export function createHoldsRouter(): Router {
     }
   });
 
-  router.post("/:id/release", async (req, res, next) => {
+  router.post("/:id/release", requireRoles("customer", "finance_admin"), async (req, res, next) => {
     try {
       const holdId = uuidParamSchema.parse(req.params.id);
       const parsed = releaseOrExpireSchema.parse(req.body);
@@ -255,7 +264,7 @@ export function createHoldsRouter(): Router {
     }
   });
 
-  router.post("/:id/expire", async (req, res, next) => {
+  router.post("/:id/expire", requireRoles("finance_admin"), async (req, res, next) => {
     try {
       const holdId = uuidParamSchema.parse(req.params.id);
       const parsed = releaseOrExpireSchema.parse(req.body);
@@ -273,7 +282,7 @@ export function createHoldsRouter(): Router {
     }
   });
 
-  router.post("/:id/capture", async (req, res, next) => {
+  router.post("/:id/capture", requireRoles("finance_admin"), async (req, res, next) => {
     try {
       const holdId = uuidParamSchema.parse(req.params.id);
       const parsed = captureHoldSchema.parse(req.body);

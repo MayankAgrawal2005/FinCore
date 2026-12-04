@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { Router } from "express";
 import { z } from "zod";
 import { getDatabasePool, withTransaction } from "../../database/pool.js";
-import { requireAuth, requireCsrf, STAFF_ROLES } from "../../middleware/auth.js";
+import { requireAuth, requireCsrf } from "../../middleware/auth.js";
 import { AppError } from "../../utils/errors.js";
 
 const createDisputeSchema = z
@@ -73,7 +73,9 @@ export function createDisputesRouter(): Router {
         throw new AppError(503, "DATABASE_UNAVAILABLE", "Database is not configured");
       }
 
-      const isStaff = STAFF_ROLES.includes(req.user!.role);
+      const isStaff = ["support_agent", "operations_analyst", "finance_admin"].includes(
+        req.user!.role
+      );
       const result = await pool.query<{
         id: string;
         dispute_reference: string;

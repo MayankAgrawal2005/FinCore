@@ -178,6 +178,74 @@ export function requireCsrf(req: Request, _res: Response, next: NextFunction): v
   next();
 }
 
+export type Permission =
+  | "wallet:own"
+  | "disputes:view"
+  | "disputes:manage"
+  | "customers:lookup"
+  | "transactions:monitor"
+  | "risk_alerts:manage"
+  | "refunds:view"
+  | "refunds:execute"
+  | "reversals:view"
+  | "reversals:execute"
+  | "holds:view"
+  | "holds:manage"
+  | "settlements:view"
+  | "settlements:manage"
+  | "reconciliation:view"
+  | "reports:view"
+  | "operations:audit_logs"
+  | "disputes:activity"
+  | "admin:users"
+  | "admin:sessions"
+  | "admin:audit_logs"
+  | "calculations:simulate";
+
+export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
+  customer: ["wallet:own", "calculations:simulate"],
+  support_agent: ["disputes:view", "disputes:manage", "customers:lookup", "transactions:monitor", "disputes:activity"],
+  operations_analyst: [
+    "disputes:view",
+    "customers:lookup",
+    "transactions:monitor",
+    "risk_alerts:manage",
+    "refunds:view",
+    "reversals:view",
+    "holds:view",
+    "settlements:view",
+    "reconciliation:view",
+    "reports:view",
+    "operations:audit_logs",
+    "disputes:activity",
+    "calculations:simulate",
+  ],
+  finance_admin: [
+    "disputes:view",
+    "customers:lookup",
+    "transactions:monitor",
+    "risk_alerts:manage",
+    "refunds:view",
+    "refunds:execute",
+    "reversals:view",
+    "reversals:execute",
+    "holds:view",
+    "holds:manage",
+    "settlements:view",
+    "settlements:manage",
+    "reconciliation:view",
+    "reports:view",
+    "operations:audit_logs",
+    "disputes:activity",
+    "calculations:simulate",
+  ],
+  platform_admin: ["admin:users", "admin:sessions", "admin:audit_logs"],
+};
+
+export function hasPermission(role: UserRole, permission: Permission): boolean {
+  return ROLE_PERMISSIONS[role]?.includes(permission) ?? false;
+}
+
 export function requireRoles(...allowedRoles: readonly UserRole[]) {
   return (req: Request, _res: Response, next: NextFunction): void => {
     if (!req.user) {
@@ -186,6 +254,20 @@ export function requireRoles(...allowedRoles: readonly UserRole[]) {
     }
     if (!allowedRoles.includes(req.user.role)) {
       next(new AppError(403, "FORBIDDEN", "You do not have permission to access this resource"));
+      return;
+    }
+    next();
+  };
+}
+
+export function requirePermission(permission: Permission) {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    if (!req.user) {
+      next(new AppError(401, "UNAUTHORIZED", "Authentication required"));
+      return;
+    }
+    if (!hasPermission(req.user.role, permission)) {
+      next(new AppError(403, "FORBIDDEN", "You do not have permission to perform this action"));
       return;
     }
     next();

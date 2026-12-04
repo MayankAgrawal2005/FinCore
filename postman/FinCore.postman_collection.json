@@ -116,10 +116,42 @@
             "url": "{{baseUrl}}/api/v1/payment-intents/{{paymentIntentId}}/razorpay/verify"
           }
         },
-        { "name": "Payment Intents Reconciliation (Staff)", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/payment-intents/reconcile" } },
-        { "name": "Ledger Reconciliation (Staff)", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/reconciliation" } },
-        { "name": "Risk Alerts Queue (Staff)", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/operations/risk-alerts" } },
-        { "name": "Operations Reports (Staff)", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/operations/reports" } }
+        { "name": "Payment Intents Reconciliation (Analyst/Finance)", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/payment-intents/reconcile" } },
+        { "name": "Ledger Reconciliation (Analyst/Finance)", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/reconciliation" } },
+        { "name": "Risk Alerts Queue (Analyst/Finance)", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/operations/risk-alerts" } },
+        { "name": "Operations Reports (Analyst/Finance)", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/operations/reports" } },
+        { "name": "Operational Audit Logs (Analyst/Finance)", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/operations/audit-logs" } },
+        { "name": "Dispute Activity Log (Support/Analyst/Finance)", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/operations/dispute-activity" } },
+        {
+          "name": "Python Decimal Fee Calculation",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-csrf-token", "value": "{{csrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amountPaise\": 100000,\n  \"feeBps\": \"150\",\n  \"fixedFeePaise\": 0,\n  \"roundingMode\": \"ROUND_HALF_EVEN\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/calculations/fee"
+          }
+        },
+        {
+          "name": "Python Decimal Ledger Check",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-csrf-token", "value": "{{csrfToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cachedBalancePaise\": 0,\n  \"normalBalance\": \"credit\",\n  \"entries\": [\n    { \"entryType\": \"credit\", \"amountPaise\": 50000 },\n    { \"entryType\": \"debit\", \"amountPaise\": 50000 }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/calculations/reconcile"
+          }
+        }
       ]
     }
   ]

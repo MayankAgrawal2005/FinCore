@@ -1,7 +1,6 @@
 import crypto from "node:crypto";
 import { withTransaction } from "../../database/pool.js";
 import { type UserRole } from "../../database/seed.js";
-import { STAFF_ROLES } from "../../middleware/auth.js";
 import { AppError } from "../../utils/errors.js";
 import { parsePositivePaise } from "../../utils/money.js";
 
@@ -74,7 +73,10 @@ export async function createHold(
     : null;
 
   return withTransaction(async (client) => {
-    const isStaff = STAFF_ROLES.includes(input.actorRole);
+    if (input.actorRole !== "customer" && input.actorRole !== "finance_admin") {
+      throw new AppError(403, "FORBIDDEN", "You do not have permission to place holds");
+    }
+    const isStaff = input.actorRole === "finance_admin";
     const walletQuery =
       isStaff && input.walletId
         ? await client.query<{
@@ -341,9 +343,12 @@ async function terminateHoldWithoutTransfer(params: {
       throw new AppError(404, "HOLD_NOT_FOUND", "Hold not found");
     }
 
-    const isStaff = STAFF_ROLES.includes(params.actorRole);
-    if (!isStaff && hold.wallet_user_id !== params.actorUserId) {
+    const isStaff = params.actorRole === "finance_admin";
+    if (!isStaff && (params.actorRole !== "customer" || hold.wallet_user_id !== params.actorUserId)) {
       throw new AppError(403, "FORBIDDEN", "You do not have permission to modify this hold");
+    }
+    if (params.requirePastExpiry && !isStaff) {
+      throw new AppError(403, "FORBIDDEN", "Only Finance Administrators can manually expire holds");
     }
 
     if (hold.status !== "active") {
@@ -482,9 +487,9 @@ export async function captureHold(input: CaptureHoldInput): Promise<{
       throw new AppError(404, "HOLD_NOT_FOUND", "Hold not found");
     }
 
-    const isStaff = STAFF_ROLES.includes(input.actorRole);
-    if (!isStaff && hold.wallet_user_id !== input.actorUserId) {
-      throw new AppError(403, "FORBIDDEN", "You do not have permission to capture this hold");
+    const isStaff = input.actorRole === "finance_admin";
+    if (!isStaff) {
+      throw new AppError(403, "FORBIDDEN", "Only Finance Administrators can capture holds");
     }
 
     if (hold.status !== "active") {

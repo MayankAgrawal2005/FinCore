@@ -233,10 +233,14 @@ describe("Assessment 04 Financial Identity & Authorization integration tests", (
     expect((await analyst.agent.get("/api/v1/admin/users")).status).toBe(403);
     expect((await finance.agent.get("/api/v1/admin/users")).status).toBe(403);
 
-    // Audit logs: analyst/finance/platformAdmin allowed; support/customer denied
+    // Security Audit logs: platform_admin only; operational audit logs: analyst/finance only
     expect((await support.agent.get("/api/v1/admin/audit-logs")).status).toBe(403);
-    expect((await analyst.agent.get("/api/v1/admin/audit-logs")).status).toBe(200);
-    expect((await finance.agent.get("/api/v1/admin/audit-logs")).status).toBe(200);
+    expect((await analyst.agent.get("/api/v1/admin/audit-logs")).status).toBe(403);
+    expect((await finance.agent.get("/api/v1/admin/audit-logs")).status).toBe(403);
+    expect((await platformAdmin.agent.get("/api/v1/admin/audit-logs")).status).toBe(200);
+    expect((await analyst.agent.get("/api/v1/operations/audit-logs")).status).toBe(200);
+    expect((await finance.agent.get("/api/v1/operations/audit-logs")).status).toBe(200);
+    expect((await support.agent.get("/api/v1/operations/audit-logs")).status).toBe(403);
 
     // Platform Admin inspects users & sessions, prevents self-demotion
     const usersRes = await platformAdmin.agent.get("/api/v1/admin/users");
