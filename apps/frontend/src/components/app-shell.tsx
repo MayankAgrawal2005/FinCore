@@ -157,8 +157,8 @@ export function AppShell({
             </div>
 
             <div className="flex items-center gap-2">
-              <Badge variant="warning" className="border-amber-300 bg-amber-50 text-amber-900">
-                Simulated Finance Platform — No Real Money
+              <Badge variant="outline" className="border-slate-300 bg-slate-50 text-[#0f2942]">
+                INR Ledger Workspace
               </Badge>
             </div>
           </div>
