@@ -24,6 +24,15 @@ const loginSchema = z.object({
 type LoginFormValues = z.infer<typeof loginSchema>;
 
 interface LoginResponse {
+  mfaRequired?: boolean;
+  simulatedMfa?: boolean;
+  challengeId?: string;
+  simulatedOtpPreview?: string;
+  user?: AuthUser;
+  csrfToken?: string;
+}
+
+interface MfaVerifyResponse {
   user: AuthUser;
   csrfToken: string;
 }
@@ -31,6 +40,11 @@ interface LoginResponse {
 export default function LoginPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const [mfaChallenge, setMfaChallenge] = React.useState<{
+    challengeId: string;
+    simulatedOtpPreview?: string;
+  } | null>(null);
+  const [otpCode, setOtpCode] = React.useState("");
 
   const {
     register,
@@ -45,6 +59,31 @@ export default function LoginPage() {
       apiRequest<LoginResponse>("/api/v1/auth/login", {
         method: "POST",
         body: JSON.stringify(values),
+      }),
+    onSuccess: (data) => {
+      if (data.mfaRequired && data.challengeId) {
+        setMfaChallenge({
+          challengeId: data.challengeId,
+          simulatedOtpPreview: data.simulatedOtpPreview,
+        });
+        return;
+      }
+      if (data.user && data.csrfToken) {
+        setCsrfToken(data.csrfToken);
+        queryClient.setQueryData(["auth-me"], data.user);
+        router.push(isStaffRole(data.user.role) ? "/operations" : "/customer");
+      }
+    },
+  });
+
+  const mfaMutation = useMutation({
+    mutationFn: () =>
+      apiRequest<MfaVerifyResponse>("/api/v1/auth/mfa/verify", {
+        method: "POST",
+        body: JSON.stringify({
+          challengeId: mfaChallenge!.challengeId,
+          otpCode: otpCode.trim(),
+        }),
       }),
     onSuccess: (data) => {
       setCsrfToken(data.csrfToken);
@@ -87,7 +126,66 @@ export default function LoginPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit((values) => loginMutation.mutate(values))} className="space-y-4" noValidate>
+          {mfaMutation.isError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>
+                {mfaMutation.error instanceof ApiError
+                  ? mfaMutation.error.message
+                  : "Invalid MFA verification code."}
+              </span>
+            </div>
+          )}
+
+          {mfaChallenge ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                mfaMutation.mutate();
+              }}
+              className="space-y-4"
+            >
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                <p className="font-semibold">Simulated MFA Challenge</p>
+                {mfaChallenge.simulatedOtpPreview && (
+                  <p className="mt-1">
+                    One-time simulation code:{" "}
+                    <span className="font-mono font-bold">{mfaChallenge.simulatedOtpPreview}</span>
+                  </p>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="mfa-otp">6-Digit Verification Code</Label>
+                <Input
+                  id="mfa-otp"
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="Enter 6-digit code"
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value)}
+                />
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setMfaChallenge(null);
+                    setOtpCode("");
+                  }}
+                >
+                  Back
+                </Button>
+                <Button type="submit" className="flex-1" disabled={mfaMutation.isPending}>
+                  {mfaMutation.isPending ? "Verifying..." : "Verify & Sign In"}
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <form onSubmit={handleSubmit((values) => loginMutation.mutate(values))} className="space-y-4" noValidate>
             <div className="space-y-1.5">
               <Label htmlFor="email">Email Address</Label>
               <Input
@@ -118,6 +216,7 @@ export default function LoginPage() {
               {loginMutation.isPending ? "Signing in..." : "Sign In"}
             </Button>
           </form>
+          )}
 
           <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
             <p className="font-medium text-slate-800">Local Seeded Demo Accounts (Synthetic)</p>

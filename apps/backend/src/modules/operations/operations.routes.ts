@@ -444,5 +444,57 @@ export function createOperationsRouter(): Router {
     }
   });
 
+  router.get("/customers", async (_req, res, next) => {
+    try {
+      const pool = getDatabasePool();
+      if (!pool) {
+        throw new AppError(503, "DATABASE_UNAVAILABLE", "Database is not configured");
+      }
+
+      const rowsRes = await pool.query<{
+        id: string;
+        email: string;
+        full_name: string;
+        kyc_status: string;
+        wallet_id: string | null;
+        wallet_code: string | null;
+        wallet_status: string | null;
+        balance_paise: string | null;
+        held_balance_paise: string | null;
+        created_at: string;
+      }>(
+        `SELECT u.id, u.email, COALESCE(cp.full_name, u.email) AS full_name,
+                COALESCE(cp.kyc_status, 'simulated_verified') AS kyc_status,
+                w.id AS wallet_id, w.wallet_code, w.status AS wallet_status,
+                a.balance_paise::text, a.held_balance_paise::text, u.created_at
+         FROM fincore.users u
+         LEFT JOIN fincore.customer_profiles cp ON cp.user_id = u.id
+         LEFT JOIN fincore.wallets w ON w.user_id = u.id
+         LEFT JOIN fincore.accounts a ON a.id = w.account_id
+         WHERE u.role = 'customer'
+         ORDER BY u.created_at DESC
+         LIMIT 50`
+      );
+
+      res.status(200).json({
+        simulatedPlatform: true,
+        customers: rowsRes.rows.map((row) => ({
+          id: row.id,
+          email: row.email,
+          fullName: row.full_name,
+          kycStatus: row.kyc_status,
+          walletId: row.wallet_id,
+          walletCode: row.wallet_code,
+          walletStatus: row.wallet_status,
+          balancePaise: row.balance_paise ?? "0",
+          heldBalancePaise: row.held_balance_paise ?? "0",
+          createdAt: row.created_at,
+        })),
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   return router;
 }

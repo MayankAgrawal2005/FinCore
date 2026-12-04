@@ -15,6 +15,8 @@ export interface AuthUser {
   email: string;
   role: UserRole;
   fullName: string;
+  sessionId?: string;
+  mfaEnabled?: boolean;
 }
 
 export const STAFF_ROLES: readonly UserRole[] = [

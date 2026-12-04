@@ -175,7 +175,14 @@ Or run each service in its own PowerShell terminal:
 ```powershell
 npm run dev:frontend   # Next.js on http://localhost:3000
 npm run dev:backend    # Express on http://localhost:5000
+npm run worker --workspace=@fincore/backend  # BullMQ notification & hold-expiry worker
 npm run dev:analytics  # FastAPI on http://localhost:8000 (uses apps/analytics/.venv)
+```
+
+Or run the full containerized stack locally against isolated test services:
+
+```powershell
+docker compose --profile full-stack up -d --build
 ```
 
 To run FastAPI directly with an activated virtual environment:
@@ -189,11 +196,11 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ## 11. Health & Documentation URLs
 
 - Frontend landing / login / register: `http://localhost:3000`, `/login`, `/register`, `/status`
-- Customer portal: `/customer`, `/customer/wallet`, `/customer/beneficiaries`, `/customer/send`, `/customer/transactions`, `/customer/statements`, `/customer/payment-intents`, `/customer/disputes`
-- Operations portal (staff roles): `/operations`, `/operations/transactions` (with `finance_admin` refund/reversal controls), `/operations/adjustments`, `/operations/disputes`, `/operations/reports`
+- Customer portal: `/customer`, `/customer/wallet`, `/customer/beneficiaries`, `/customer/send`, `/customer/transactions`, `/customer/statements`, `/customer/payment-intents`, `/customer/disputes`, `/customer/security`
+- Operations portal (staff roles): `/operations`, `/operations/transactions` (with `finance_admin` refund/reversal controls), `/operations/adjustments`, `/operations/disputes`, `/operations/reports`, `/operations/risk-alerts`, `/operations/admin`
 - Backend liveness: `http://localhost:5000/health`
 - Backend readiness (PostgreSQL, Redis, Analytics): `http://localhost:5000/ready`
-- Backend API v1 metadata: `http://localhost:5000/api/v1` (accounts, wallets, beneficiaries, transfers, payment intents, holds, settlements, refunds, reversals, disputes, statements, reconciliation)
+- Backend API v1 metadata: `http://localhost:5000/api/v1` (auth/MFA/sessions, admin, accounts, wallets, beneficiaries, transfers, payment intents + Razorpay Test Checkout verification, holds, settlements, refunds, reversals, disputes, statements, reconciliation, calculations, risk alerts, raw-body webhooks at `/api/v1/webhooks/razorpay`)
 - Backend Swagger UI: `http://localhost:5000/api/docs`
 - Backend OpenAPI JSON: `http://localhost:5000/api/openapi.json`
 - Analytics liveness: `http://localhost:8000/health`
@@ -210,16 +217,19 @@ npm run test:analytics # Analytics pytest (via apps/analytics/.venv)
 npm run test:e2e       # Playwright E2E customer journey (requires running app + test DB)
 npm test               # All Node + Python unit/integration tests
 npm run build          # Production builds for frontend & backend
+powershell -ExecutionPolicy Bypass -File scripts\backup-restore-drill.ps1  # Isolated DB backup & restore drill
 ```
 
-## 13. Git & Assessment Workflow
+## 13. Git, Governance & Production Deployment Templates
 
 1. `main` is the protected base branch.
-2. Each phase/assessment is developed on its dedicated branch (`chore/00-project-setup`, then `assessment/01-...` through `assessment/15-...`) and merged via Pull Request into `main`.
-3. Every assessment requires verified implementation, tests, documentation (`docs/assessments/NN-<slug>.md`), evidence (`docs/evidence/`), and an updated [PROGRESS.md](PROGRESS.md).
+2. Phases 00–03 were delivered on individual branches (`PR #1`–`PR #4`); Assessments 04–15 are consolidated on `feature/complete-fincore` for final review into `main`.
+3. Postman collections & environments live under `postman/`; Mermaid architecture & ER diagrams under `docs/architecture/diagrams.md`; controlled financial incident simulations under `docs/incidents/financial-incident-simulations.md`.
+4. Production deployment templates live in `docker-compose.prod.yml`, `deploy/caddy/Caddyfile`, `.env.staging.example`, and `.env.production.example`.
 
-## 14. Known Limitations (Phase 00)
+## 14. Known External Limitations
 
-- **Foundation only:** No financial domain tables, authentication routes, transfers, or calculation engines exist yet; those begin in Assessment 01.
-- **Dependency advisories:** Production dependency audit (`npm audit --omit=dev`) has 0 critical vulnerabilities; 6 remaining moderate/high advisories require major breaking upgrades (`next@16`, `zod@4`, `node-pg-migrate@9`).
-- **PR & branch protection pending:** `chore/00-project-setup` is pushed to GitHub; opening/merging the setup PR and configuring `main` branch protection remain pending.
+- **Razorpay Test Mode & Webhook Secret:** Server-side Razorpay Test Mode orders (`rzp_test_*`) and checkout verification are active (`PAYMENT_PROVIDER=razorpay`). `RAZORPAY_WEBHOOK_SECRET` must be set identically in `apps/backend/.env` and Razorpay Dashboard (for `payment.captured`, `payment.failed`, `order.paid` -> `POST /api/v1/webhooks/razorpay`) before accepting remote webhooks; while unset, unsigned requests are rejected cleanly with `503`.
+- **Mailtrap & Twilio Trial Limits:** Mailtrap Sandbox email delivery is verified against inbox `5072060` (free-tier per-second throttling handled via BullMQ `attempts: 3`, `5s` exponential backoff). Twilio runs on an unpaid Trial account with `0` verified recipients; `TWILIO_TEST_RECIPIENT` is required before sending SMS so arbitrary customer numbers are never messaged (`sandbox_skipped` when unset).
+- **Public Cloud Hosting:** Live HTTPS reverse proxy deployment via Caddy awaits a cloud VM and domain DNS configuration.
+- **Dependency Advisories:** Phase 00 tracked breaking major upgrades (`next@16`, `zod@4`, `node-pg-migrate@9`); production Docker/CI configs keep dependency versions pinned and reproducible.

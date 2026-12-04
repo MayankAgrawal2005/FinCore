@@ -37,7 +37,7 @@ export const openApiSpec = {
   openapi: "3.0.3",
   info: {
     title: "FinCore Core Financial REST API (Simulated)",
-    version: "0.2.0",
+    version: "1.0.0",
     description:
       "Educational simulated INR digital wallet, double-entry ledger, payment intent, refund, reversal, dispute, and statement REST API. All monetary amounts are integer minor units (paise) serialized as decimal strings or safe integers.",
   },
@@ -470,5 +470,42 @@ export const openApiSpec = {
     "/api/v1/reconciliation": {
       get: { summary: "Reconcile account cached balances and holds against immutable double-entry ledger", tags: ["Reconciliation"], security: [{ cookieAuth: [] }], responses: { "200": { description: "Reconciliation report" }, "403": standardErrorResponses["403"] } },
     },
+    "/api/v1/auth/refresh": { post: { summary: "Rotate refresh session cookie and mint fresh access JWT (with reuse detection)", tags: ["Auth"], security: [{ csrfToken: [] }], responses: { "200": { description: "Rotated" }, "401": standardErrorResponses["401"] } } },
+    "/api/v1/auth/sessions": { get: { summary: "List authenticated user sessions", tags: ["Auth"], security: [{ cookieAuth: [] }], responses: { "200": { description: "Sessions" } } } },
+    "/api/v1/auth/sessions/{id}/revoke": { post: { summary: "Revoke a specific session belonging to current user", tags: ["Auth"], security: [{ cookieAuth: [], csrfToken: [] }], responses: { "200": { description: "Revoked" } } } },
+    "/api/v1/auth/mfa/toggle": { post: { summary: "Enable or disable simulated MFA after password verification", tags: ["Auth"], security: [{ cookieAuth: [], csrfToken: [] }], responses: { "200": { description: "Updated" } } } },
+    "/api/v1/auth/mfa/challenge": { post: { summary: "Issue single-use simulated 6-digit MFA challenge", tags: ["Auth"], security: [{ cookieAuth: [], csrfToken: [] }], responses: { "201": { description: "Challenge created" } } } },
+    "/api/v1/auth/mfa/verify": { post: { summary: "Verify simulated MFA challenge for login or sensitive action", tags: ["Auth"], responses: { "200": { description: "Verified" }, "401": standardErrorResponses["401"] } } },
+    "/api/v1/auth/reauthenticate": { post: { summary: "Reauthenticate with password to mint single-use sensitive action token", tags: ["Auth"], security: [{ cookieAuth: [], csrfToken: [] }], responses: { "200": { description: "Reauthenticated" } } } },
+    "/api/v1/admin/users": { get: { summary: "List platform users and roles (platform_admin only)", tags: ["Admin"], security: [{ cookieAuth: [] }], responses: { "200": { description: "Users" }, "403": standardErrorResponses["403"] } } },
+    "/api/v1/admin/users/{id}/role": { patch: { summary: "Update user role (platform_admin only)", tags: ["Admin"], security: [{ cookieAuth: [], csrfToken: [] }], responses: { "200": { description: "Updated" } } } },
+    "/api/v1/admin/users/{id}/status": { patch: { summary: "Activate/deactivate user and revoke sessions (platform_admin only)", tags: ["Admin"], security: [{ cookieAuth: [], csrfToken: [] }], responses: { "200": { description: "Updated" } } } },
+    "/api/v1/admin/sessions": { get: { summary: "List active/recent platform sessions (platform_admin only)", tags: ["Admin"], security: [{ cookieAuth: [] }], responses: { "200": { description: "Sessions" } } } },
+    "/api/v1/admin/sessions/{id}/revoke": { post: { summary: "Revoke target user session (platform_admin only)", tags: ["Admin"], security: [{ cookieAuth: [], csrfToken: [] }], responses: { "200": { description: "Revoked" } } } },
+    "/api/v1/admin/audit-logs": { get: { summary: "View immutable security & financial audit logs (staff)", tags: ["Admin"], security: [{ cookieAuth: [] }], responses: { "200": { description: "Audit logs" } } } },
+    "/api/v1/calculations/fee": { post: { summary: "Calculate exact Decimal fee via FastAPI service", tags: ["Calculations"], security: [{ cookieAuth: [], csrfToken: [] }], responses: { "200": { description: "Fee breakdown" } } } },
+    "/api/v1/calculations/interest": { post: { summary: "Calculate exact Decimal interest via FastAPI service", tags: ["Calculations"], security: [{ cookieAuth: [], csrfToken: [] }], responses: { "200": { description: "Interest breakdown" } } } },
+    "/api/v1/operations/customers": { get: { summary: "Non-sensitive customer directory for authorized support/staff", tags: ["Operations"], security: [{ cookieAuth: [] }], responses: { "200": { description: "Customers" } } } },
+    "/api/v1/operations/risk-alerts": { get: { summary: "List rule-based decision-support risk alerts (staff)", tags: ["Operations"], security: [{ cookieAuth: [] }], responses: { "200": { description: "Risk alerts" } } } },
+    "/api/v1/operations/risk-alerts/{id}": { patch: { summary: "Triage risk alert status (open|investigating|dismissed|escalated)", tags: ["Operations"], security: [{ cookieAuth: [], csrfToken: [] }], responses: { "200": { description: "Updated" } } } },
+    "/api/v1/payment-intents/{id}/razorpay/verify": {
+      post: {
+        summary: "Verify Razorpay Checkout HMAC signature & provider captured payment API status before wallet credit",
+        tags: ["Payment Intents"],
+        security: [{ cookieAuth: [], csrfToken: [] }],
+        responses: { "200": { description: "Verified and settled (or idempotent replay)" }, "400": standardErrorResponses["400"], "409": standardErrorResponses["409"] },
+      },
+    },
+    "/api/v1/payment-intents/{id}/fail": {
+      post: {
+        summary: "Mark failed or abandoned checkout payment intent safely without crediting wallet",
+        tags: ["Payment Intents"],
+        security: [{ cookieAuth: [], csrfToken: [] }],
+        responses: { "200": { description: "Marked failed" }, "404": standardErrorResponses["404"] },
+      },
+    },
+    "/api/v1/payment-intents/reconcile": { get: { summary: "Reconcile payment intents against verified webhook events (staff)", tags: ["Payment Intents"], security: [{ cookieAuth: [] }], responses: { "200": { description: "Reconciliation list" } } } },
+    "/api/v1/webhooks/razorpay": { post: { summary: "Primary active Razorpay Test Mode raw-body HMAC webhook receiver with deduplication", tags: ["Payment Intents"], responses: { "200": { description: "Processed or deduplicated" }, "400": standardErrorResponses["400"], "503": { description: "Webhook secret not configured" } } } },
+    "/api/v1/webhooks/stripe": { post: { summary: "Optional legacy Stripe test-mode raw-body webhook receiver", tags: ["Payment Intents"], responses: { "200": { description: "Processed or deduplicated" }, "400": standardErrorResponses["400"] } } },
   },
 };

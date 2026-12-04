@@ -6,7 +6,22 @@ from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from app.calculations import (
+    FeeCalculationRequest,
+    FeeCalculationResponse,
+    InterestCalculationRequest,
+    InterestCalculationResponse,
+    ReconciliationCalculationRequest,
+    ReconciliationCalculationResponse,
+    StatementSummaryRequest,
+    StatementSummaryResponse,
+    calculate_fee,
+    calculate_interest,
+    calculate_reconciliation,
+    calculate_statement_summary,
+)
 from app.config import get_settings
+from app.risk import RiskEvaluationRequest, RiskEvaluationResponse, evaluate_transaction_risk
 
 settings = get_settings()
 
@@ -18,8 +33,8 @@ logger = logging.getLogger("fincore.analytics")
 
 app = FastAPI(
     title="FinCore Analytics Service (Simulated)",
-    version="0.1.0",
-    description="Bounded internal financial calculation and risk analytics service for FinCore.",
+    version="0.2.0",
+    description="Bounded internal Decimal financial calculation and rule-based risk analytics service for FinCore.",
 )
 
 
@@ -35,14 +50,22 @@ async def request_id_middleware(request: Request, call_next):
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
     request_id = getattr(request.state, "request_id", None)
+    safe_details = [
+        {
+            "loc": list(err.get("loc", ())),
+            "msg": str(err.get("msg", "Invalid input")),
+            "type": str(err.get("type", "value_error")),
+        }
+        for err in exc.errors()
+    ]
     return JSONResponse(
-        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        status_code=422,
         content={
             "error": {
                 "code": "VALIDATION_ERROR",
                 "message": "Request validation failed",
                 "requestId": request_id,
-                "details": exc.errors(),
+                "details": safe_details,
             }
         },
     )
@@ -87,3 +110,40 @@ async def readiness_check(request: Request):
             "decimalPrecision": "ok",
         },
     }
+
+
+@app.post("/api/v1/calculations/fee", response_model=FeeCalculationResponse, tags=["Calculations"])
+async def fee_calculation_endpoint(payload: FeeCalculationRequest):
+    return calculate_fee(payload)
+
+
+@app.post(
+    "/api/v1/calculations/interest",
+    response_model=InterestCalculationResponse,
+    tags=["Calculations"],
+)
+async def interest_calculation_endpoint(payload: InterestCalculationRequest):
+    return calculate_interest(payload)
+
+
+@app.post(
+    "/api/v1/calculations/statement-summary",
+    response_model=StatementSummaryResponse,
+    tags=["Calculations"],
+)
+async def statement_summary_endpoint(payload: StatementSummaryRequest):
+    return calculate_statement_summary(payload)
+
+
+@app.post(
+    "/api/v1/calculations/reconcile",
+    response_model=ReconciliationCalculationResponse,
+    tags=["Calculations"],
+)
+async def reconciliation_calculation_endpoint(payload: ReconciliationCalculationRequest):
+    return calculate_reconciliation(payload)
+
+
+@app.post("/api/v1/risk/evaluate", response_model=RiskEvaluationResponse, tags=["Risk Analytics"])
+async def risk_evaluation_endpoint(payload: RiskEvaluationRequest):
+    return evaluate_transaction_risk(payload)

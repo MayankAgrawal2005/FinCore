@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Wallet } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -77,8 +78,12 @@ export default function CustomerWalletPage() {
       <div className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600">
         <p className="font-medium text-slate-900">Simulated Funding Policy</p>
         <p className="mt-1">
-          Opening balances are seeded against a balanced simulated funding account. Payment-provider
-          sandbox top-ups will be introduced in Assessment 08.
+          Opening balances are seeded against a balanced simulated funding account. To add simulated INR funds
+          using Razorpay Test Mode, visit{" "}
+          <Link href="/customer/payment-intents" className="font-medium text-[#0f2942] underline">
+            Top-Up Intents (Add Money)
+          </Link>
+          .
         </p>
       </div>
     </div>

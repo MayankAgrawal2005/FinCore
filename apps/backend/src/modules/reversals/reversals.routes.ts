@@ -1,8 +1,15 @@
 import { Router } from "express";
 import { z } from "zod";
 import { getDatabasePool } from "../../database/pool.js";
-import { requireAuth, requireCsrf, requireRoles, STAFF_ROLES } from "../../middleware/auth.js";
+import {
+  requireAuth,
+  requireCsrf,
+  requireRoles,
+  STAFF_ROLES,
+  verifyAndConsumeSensitiveToken,
+} from "../../middleware/auth.js";
 import { AppError } from "../../utils/errors.js";
+import { notifyCustomerByTransactionId } from "../notifications/notifications.service.js";
 import { executeReversal } from "./reversals.service.js";
 
 export const reverseTransactionSchema = z
@@ -35,6 +42,21 @@ export function createTransactionReversalHandler() {
       const originalTransactionId = uuidParamSchema.parse(req.params.id);
       const parsed = reverseTransactionSchema.parse(req.body);
 
+      const rawReauthToken = req.header("x-reauth-token");
+      if (req.user!.mfaEnabled || rawReauthToken) {
+        if (!rawReauthToken) {
+          throw new AppError(403, "REAUTH_REQUIRED", "Sensitive-action reauthentication required for reversal");
+        }
+        const ok = await verifyAndConsumeSensitiveToken({
+          userId: req.user!.userId,
+          rawToken: rawReauthToken,
+          allowedPurposes: ["sensitive_action", "transaction_confirm"],
+        });
+        if (!ok) {
+          throw new AppError(403, "REAUTH_INVALID", "Invalid, expired, or already used reauthentication token");
+        }
+      }
+
       const result = await executeReversal({
         actorUserId: req.user!.userId,
         originalTransactionId,
@@ -42,6 +64,16 @@ export function createTransactionReversalHandler() {
         idempotencyKey: parsed.idempotencyKey,
         requestId: req.requestId,
       });
+
+      if (!result.idempotentReplay) {
+        void notifyCustomerByTransactionId({
+          transactionId: originalTransactionId,
+          eventType: "REVERSAL_COMPLETED",
+          idempotencyKey: `notif-reversal-${result.reversal.id}`,
+          subject: `FinCore Simulated Reversal Completed (${result.reversal.reversalReference})`,
+          message: `Transaction reversal ${result.reversal.reversalReference} for ${result.reversal.amountPaise} paise was executed: ${result.reversal.reason}.`,
+        });
+      }
 
       res.status(result.idempotentReplay ? 200 : 201).json({
         simulatedPlatform: true,

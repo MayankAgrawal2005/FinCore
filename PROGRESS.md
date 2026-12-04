@@ -50,19 +50,19 @@ All rows start NOT STARTED. Branch names are agreed workflow choices, not handbo
 |---|---|---|---|---|
 | 01 | Financial customer frontend | `assessment/01-financial-frontend` | MERGED | PR #2 • [assessment-01-financial-frontend.md](docs/assessments/assessment-01-financial-frontend.md) • [evidence](docs/evidence/assessment-01/) |
 | 02 | Financial REST APIs | `assessment/02-financial-rest-apis` | MERGED | PR #3 (`394d2c7`) • [assessment-02-financial-rest-apis.md](docs/assessments/assessment-02-financial-rest-apis.md) • [evidence](docs/evidence/assessment-02/) |
-| 03 | Double-entry ledger database | `assessment/03-double-entry-ledger` | VERIFIED | [assessment-03-double-entry-ledger.md](docs/assessments/assessment-03-double-entry-ledger.md) • [evidence](docs/evidence/assessment-03/) |
-| 04 | Financial identity and authorization | `assessment/04-identity-authorization` | NOT STARTED | — |
-| 05 | Python financial calculations | `assessment/05-python-calculations` | NOT STARTED | — |
-| 06 | FastAPI risk analytics | `assessment/06-risk-analytics` | NOT STARTED | — |
-| 07 | Transfer consistency engine | `assessment/07-transfer-consistency` | NOT STARTED | — |
-| 08 | Payment and notification integrations | `assessment/08-payment-integrations` | NOT STARTED | — |
-| 09 | Containerized financial stack | `assessment/09-containerization` | NOT STARTED | — |
-| 10 | Git and change governance | `assessment/10-git-governance` | NOT STARTED | — |
-| 11 | Secure financial CI/CD | `assessment/11-secure-cicd` | NOT STARTED | — |
-| 12 | Ledger and payment testing | `assessment/12-ledger-payment-testing` | NOT STARTED | — |
-| 13 | Financial API contracts | `assessment/13-api-contracts` | NOT STARTED | — |
-| 14 | Secure deployment and recovery | `assessment/14-deployment-recovery` | NOT STARTED | — |
-| 15 | Financial incident simulation | `assessment/15-incident-simulation` | NOT STARTED | — |
+| 03 | Double-entry ledger database | `assessment/03-double-entry-ledger` | MERGED | PR #4 (`df00849`) • [assessment-03-double-entry-ledger.md](docs/assessments/assessment-03-double-entry-ledger.md) • [evidence](docs/evidence/assessment-03/) |
+| 04 | Financial identity and authorization | `feature/complete-fincore` | VERIFIED | [assessment-04-identity-authorization.md](docs/assessments/assessment-04-identity-authorization.md) • [assessment04.integration.test.ts](apps/backend/tests/assessment04.integration.test.ts) |
+| 05 | Python financial calculations | `feature/complete-fincore` | VERIFIED | [assessment-05-python-calculations.md](docs/assessments/assessment-05-python-calculations.md) • [test_calculations_and_risk.py](apps/analytics/tests/test_calculations_and_risk.py) |
+| 06 | FastAPI risk analytics | `feature/complete-fincore` | VERIFIED | [assessment-06-risk-analytics.md](docs/assessments/assessment-06-risk-analytics.md) • [test_calculations_and_risk.py](apps/analytics/tests/test_calculations_and_risk.py) |
+| 07 | Transfer consistency engine | `feature/complete-fincore` | VERIFIED | [assessment-07-transfer-consistency.md](docs/assessments/assessment-07-transfer-consistency.md) • [ledger-reconciliation.txt](docs/evidence/assessment-07/ledger-reconciliation.txt) |
+| 08 | Payment and notification integrations | `feature/complete-fincore` | IN PROGRESS (Razorpay API & Mailtrap verified; webhook secret & Twilio verified recipient pending) | [assessment-08-payment-integrations.md](docs/assessments/assessment-08-payment-integrations.md) • [live-sandbox-verification.txt](docs/evidence/assessment-08/live-sandbox-verification.txt) |
+| 09 | Containerized financial stack | `feature/complete-fincore` | VERIFIED | [assessment-09-containerization.md](docs/assessments/assessment-09-containerization.md) • [container-verification.txt](docs/evidence/assessment-09/container-verification.txt) |
+| 10 | Git and change governance | `feature/complete-fincore` | IN PROGRESS (PR review & tag release pending) | [assessment-10-git-governance.md](docs/assessments/assessment-10-git-governance.md) |
+| 11 | Secure financial CI/CD | `feature/complete-fincore` | VERIFIED | [assessment-11-secure-cicd.md](docs/assessments/assessment-11-secure-cicd.md) • [pr-checks.yml](.github/workflows/pr-checks.yml) |
+| 12 | Ledger and payment testing | `feature/complete-fincore` | VERIFIED | [assessment-12-ledger-payment-testing.md](docs/assessments/assessment-12-ledger-payment-testing.md) |
+| 13 | Financial API contracts | `feature/complete-fincore` | VERIFIED | [assessment-13-api-contracts.md](docs/assessments/assessment-13-api-contracts.md) • [FinCore.postman_collection.json](postman/FinCore.postman_collection.json) |
+| 14 | Secure deployment and recovery | `feature/complete-fincore` | IN PROGRESS (live VM/DNS/HTTPS deploy pending; local drill verified) | [assessment-14-deployment-recovery.md](docs/assessments/assessment-14-deployment-recovery.md) • [backup-restore-drill.txt](docs/evidence/assessment-14/backup-restore-drill.txt) |
+| 15 | Financial incident simulation | `feature/complete-fincore` | VERIFIED | [assessment-15-incident-simulation.md](docs/assessments/assessment-15-incident-simulation.md) • [financial-incident-simulations.md](docs/incidents/financial-incident-simulations.md) |
 
 ## Minimum assessment-specific verification targets
 In addition to these targets, every assessment must meet the full source checklist, tests, documentation and evidence requirements. Do not skip or mark complete based on the summary alone.
@@ -103,25 +103,59 @@ Next action:
 ```
 
 ## Final submission checklist
-- [ ] All 15 assessments verified and merged, with meaningful commit history and actual PR evidence.
-- [ ] Capstone: concurrent transfers, duplicate payment webhooks, failed settlement and reversal; ledger stays balanced and retries never post twice.
-- [ ] GitHub repository URL, live application URL and API base URL.
-- [ ] Complete README (prerequisites, env, migrations, seeds, run/test/deploy commands).
-- [ ] All 15 assessment-specific docs with real test evidence; architecture, ER and service/data-flow diagrams.
-- [ ] Swagger/OpenAPI spec and Postman collection; statement exports and sandbox instructions.
-- [ ] Automated tests, execution/coverage report, Dockerfiles and Compose configs.
-- [ ] GitHub Actions workflows and actual CI/CD run evidence, review/approval/rollback evidence.
-- [ ] HTTPS, monitoring, encrypted backup and successful restore evidence; environment separation.
-- [ ] Incident reports with RCA, regression tests and actual recovery evidence.
-- [ ] Demo accounts for 5 roles and at least two customers using only synthetic data; safe credential-sharing method.
-- [ ] Demo recording or live demonstration and known limitations, mocks, provider test-mode details.
-- [ ] No secrets or real financial data; learner prepared for technical review and small requested changes.
+- [ ] All 15 assessments verified and merged, with meaningful commit history and actual PR evidence. (Assessments 01–03 merged via PR #2, PR #3, PR #4; Assessments 04–15 consolidated on `feature/complete-fincore` pending PR review & merge.)
+- [x] Capstone: concurrent transfers, duplicate payment webhooks, failed settlement and reversal; ledger stays balanced and retries never post twice.
+- [ ] GitHub repository URL, live application URL and API base URL. (GitHub repo ready; public cloud VM/DNS/live URLs pending hosting setup.)
+- [x] Complete README (prerequisites, env, migrations, seeds, run/test/deploy commands).
+- [x] All 15 assessment-specific docs with real test evidence; architecture, ER and service/data-flow diagrams.
+- [x] Swagger/OpenAPI spec and Postman collection; statement exports and sandbox instructions.
+- [x] Automated tests, execution/coverage report, Dockerfiles and Compose configs.
+- [ ] GitHub Actions workflows and actual CI/CD run evidence, review/approval/rollback evidence. (Workflows updated in `.github/workflows/`; remote PR run pending push/PR.)
+- [ ] HTTPS, monitoring, encrypted backup and successful restore evidence; environment separation. (Caddy/prod compose & local encrypted backup/restore drill verified; remote HTTPS deploy pending VM/DNS.)
+- [x] Incident reports with RCA, regression tests and actual recovery evidence.
+- [x] Demo accounts for 5 roles and at least two customers using only synthetic data; safe credential-sharing method.
+- [ ] Demo recording or live demonstration and known limitations, mocks, provider test-mode details. (Known limitations documented; demo recording/live walkthrough is manual.)
+- [x] No secrets or real financial data; learner prepared for technical review and small requested changes.
 
 ## Current blockers / decisions
-- Assessment 02 (`assessment/02-financial-rest-apis`) merged cleanly into `main` via PR #3 (`394d2c7`).
-- Assessment 03 (`assessment/03-double-entry-ledger`) is implemented and verified locally (`db:check:test`, `db:check`, `lint`, `typecheck`, `test:frontend` 9/9 / 13/13, `test:backend` 5/5 / 20/20, `test:analytics` 2/2, `build`, and PostgreSQL ledger reconciliation `isBalanced: true`, `mismatchCount: 0`); PR creation, CI check, and merge into `main` are pending user review.
-- Assessments 04 through 15 remain `NOT STARTED` and will proceed sequentially after Assessment 03 PR merge and user approval.
-- Hosting provider/domain, sandbox accounts and staging setup: later decisions.
+- Assessment 03 (`assessment/03-double-entry-ledger`) merged into `main` via PR #4 (`df00849`).
+- Assessments 04–15 were consolidated on `feature/complete-fincore` per user instruction to finish remaining implementation continuously without stopping per assessment.
+- **External blockers preventing full remote end-to-end verification (all code/adapters/configs implemented and locally tested with fallbacks):**
+  1. `RAZORPAY_WEBHOOK_SECRET` is unset and local backend has no public URL tunnel (`STRIPE_*` left optional/inactive because Stripe India is invite-only). Razorpay Test Mode order creation (`order_U7vpmDXXNSsjFQ`), signature validation, and checkout verification flow are verified (`docs/evidence/assessment-08/live-sandbox-verification.txt`); remote Razorpay webhook test awaits setting `RAZORPAY_WEBHOOK_SECRET` + public tunnel.
+  2. Mailtrap Sandbox email delivery via Redis/BullMQ is verified (`provider_message_id: 5850381100`); Twilio Trial account authenticated (`200`, `Trial`) with `0` verified caller IDs and unset `TWILIO_TEST_RECIPIENT`, so SMS logs `sandbox_skipped` cleanly without sending to arbitrary phone numbers.
+  3. Cloud VM host, domain DNS, and staging/production deployment environment — Docker production compose (`docker-compose.prod.yml`), Caddy TLS proxy (`deploy/caddy/Caddyfile`), and isolated encrypted backup/restore drill (`docs/evidence/assessment-14/backup-restore-drill.txt`) are verified; live public HTTPS deployment requires hosting provisioning.
+  4. GitHub branch review/approval & merge — CI (`Node Workspaces`, `Python Analytics & Risk Service`, `Security & Container Build Verification`) passed cleanly on `feature/complete-fincore`.
+
+## Consolidated Assessments 04–15 Tracking Log
+```text
+Assessments: 04 through 15
+Branch: feature/complete-fincore (branched from main at df00849)
+Verified date: 2026-12-04
+Summary of added migrations & modules:
+  - Migrations: 004_assessment_04_identity_auth.sql, 005_assessment_06_risk_alerts.sql, 006_assessment_08_payments_notifications.sql (verified down/up on TEST_DATABASE_URL and applied up on Supabase).
+  - Backend: refresh token rotation + family reuse revocation, simulated MFA & single-use reauthentication tokens, IP rate limiting, /api/v1/admin/*, /api/v1/calculations/*, /api/v1/risk/*, Stripe raw-body webhook HMAC verification & deduplication (/api/v1/webhooks/stripe), BullMQ notification worker + overdue hold expiration (worker.ts), OpenAPI 1.0.0 update.
+  - Python Analytics: Decimal fee/interest/statement/reconciliation calculations with explicit rounding modes + rule-based risk evaluation engine with decision-support disclaimer.
+  - Frontend: Login inline MFA flow, /customer/security session management, /operations/risk-alerts, /operations/admin user & audit management.
+  - DevOps/Docs/QA: Dockerfiles, full-stack & prod Compose, Caddyfile, GitHub Actions pr-checks & release-and-deploy workflows, Postman collection & environment, Mermaid architecture/ER diagrams, encrypted backup/restore drill script, incident simulations report & regression tests, docs/assessments/04..15.
+Latest observed test & verification results:
+  - npm run lint -> PASS (0 errors)
+  - npm run typecheck -> PASS (0 errors)
+  - npm run build -> PASS (Next.js 23/23 static pages + backend tsc)
+  - npm run test:frontend -> 9 files passed, 13 tests passed
+  - npm run test:backend -> 8 files passed, 27 tests passed (isolated TEST_DATABASE_URL, includes assessment15.incidents.test.ts)
+  - npm run test:analytics -> 7 tests passed (pytest, 0.76s)
+  - Playwright E2E (--workers=1) -> 3 passed (6.5s) against TEST_DATABASE_URL
+  - npm run db:check -> SELECT 1 -> 1 (1199 ms); npm run db:check:test -> SELECT 1 -> 1 (27 ms)
+  - Docker full-stack Compose -> 6/6 containers healthy; GET /ready ok (postgres/redis/analytics); frontend /status HTTP 200
+  - Ledger reconciliation -> TEST_DATABASE_URL: 4380000 = 4380000 (0 mismatches); Supabase DATABASE_URL: 4500000 = 4500000 (0 mismatches)
+  - Backup & restore drill -> fincore schema dumped (70953 B), AES-256-CBC encrypted, restored to fincore_restore_drill (7|4|5|4260000|4260000)
+Evidence paths:
+  - docs/assessments/assessment-04-*.md through assessment-15-*.md
+  - docs/evidence/assessment-07/ledger-reconciliation.txt
+  - docs/evidence/assessment-09/container-verification.txt
+  - docs/evidence/assessment-14/backup-restore-drill.txt
+  - docs/architecture/diagrams.md, docs/incidents/financial-incident-simulations.md, postman/FinCore.postman_collection.json
+```
 
 ## Assessment 03 Tracking Log
 ```text

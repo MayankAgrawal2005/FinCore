@@ -1,0 +1,102 @@
+services:
+  caddy:
+    image: caddy:2-alpine
+    container_name: fincore-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+      - backend
+    networks:
+      - fincore_internal
+
+  frontend:
+    build:
+      context: .
+      dockerfile: apps/frontend/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: https://${FINCORE_DOMAIN:-fincore.example.com}
+    restart: unless-stopped
+    expose:
+      - "3000"
+    networks:
+      - fincore_internal
+
+  backend:
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    environment:
+      NODE_ENV: production
+      ANALYTICS_SERVICE_URL: http://analytics:8000
+      REDIS_URL: redis://redis:6379
+    expose:
+      - "5000"
+    depends_on:
+      redis:
+        condition: service_healthy
+      analytics:
+        condition: service_healthy
+    networks:
+      - fincore_internal
+
+  worker:
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+    restart: unless-stopped
+    command: ["node", "apps/backend/dist/workers/worker.js"]
+    env_file:
+      - .env.production
+    environment:
+      NODE_ENV: production
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - fincore_internal
+
+  analytics:
+    build:
+      context: .
+      dockerfile: apps/analytics/Dockerfile
+    restart: unless-stopped
+    environment:
+      APP_ENV: production
+    expose:
+      - "8000"
+    networks:
+      - fincore_internal
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - fincore_prod_redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - fincore_internal
+
+volumes:
+  caddy_data:
+  caddy_config:
+  fincore_prod_redis:
+
+networks:
+  fincore_internal:
+    internal: false

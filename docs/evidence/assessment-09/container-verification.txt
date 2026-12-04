@@ -1,0 +1,14 @@
+﻿=== docker compose --profile full-stack ps ===
+NAME                    IMAGE                                                                     COMMAND                  SERVICE         CREATED          STATUS                        PORTS
+fincore-analytics       sha256:e17f67becd1b83d34bdccb8632017b5c80bf4f9be547f69bc23cd8f46f57a506   "uvicorn app.main:ap…"   analytics       12 minutes ago   Up 16 seconds (healthy)       8000/tcp
+fincore-backend         2fincore-backend                                                          "docker-entrypoint.s…"   backend         17 seconds ago   Up 11 seconds (healthy)       127.0.0.1:5000->5000/tcp
+fincore-frontend        2fincore-frontend                                                         "docker-entrypoint.s…"   frontend        17 seconds ago   Up 11 seconds (healthy)       127.0.0.1:3000->3000/tcp
+fincore-postgres-test   postgres:16-alpine                                                        "docker-entrypoint.s…"   postgres-test   13 hours ago     Up About a minute (healthy)   127.0.0.1:5433->5432/tcp
+fincore-redis           redis:7-alpine                                                            "docker-entrypoint.s…"   redis           13 hours ago     Up About a minute (healthy)   127.0.0.1:6379->6379/tcp
+fincore-worker          2fincore-worker                                                           "docker-entrypoint.s…"   worker          17 seconds ago   Up 16 seconds (healthy)       5000/tcp
+
+=== GET http://localhost:5000/ready ===
+{"status":"ready","service":"fincore-backend","environment":"test","timestamp":"2026-12-04T07:07:10.912Z","requestId":"0d5d4a27-3f84-4e19-ad53-f93e0d5ec7d0","dependencies":{"postgres":{"status":"ok","latencyMs":73,"message":"PostgreSQL SELECT 1 succeeded"},"redis":{"status":"ok","latencyMs":40,"message":"Redis PING succeeded"},"analytics":{"status":"ok","latencyMs":39,"message":"Analytics service reachable"}}}
+
+=== GET http://localhost:3000/status ===
+HTTP 200

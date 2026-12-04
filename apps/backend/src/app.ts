@@ -7,14 +7,17 @@ import { openApiSpec } from "./config/openapi.js";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
 import { requestIdMiddleware } from "./middleware/request-id.js";
 import { requestLoggerMiddleware } from "./middleware/request-logger.js";
+import { createAdminRouter } from "./modules/admin/admin.routes.js";
 import { createAuthRouter } from "./modules/auth/auth.routes.js";
 import { createBeneficiariesRouter } from "./modules/beneficiaries/beneficiaries.routes.js";
+import { createCalculationsRouter } from "./modules/calculations/calculations.routes.js";
 import { createCustomerRouter } from "./modules/customer/customer.routes.js";
 import { createDisputesRouter } from "./modules/disputes/disputes.routes.js";
 import { createHealthRouter, type ReadinessChecks } from "./modules/health/health.routes.js";
 import { createHoldsRouter } from "./modules/holds/holds.routes.js";
 import { createOperationsRouter } from "./modules/operations/operations.routes.js";
 import { createPaymentIntentsRouter } from "./modules/payment-intents/payment-intents.routes.js";
+import { createStripeWebhookRouter } from "./modules/payments/webhooks.routes.js";
 import { createReconciliationRouter } from "./modules/reconciliation/reconciliation.routes.js";
 import { createRefundsRouter } from "./modules/refunds/refunds.routes.js";
 import {
@@ -22,6 +25,7 @@ import {
   createTransactionReversalHandler,
   reversalAuthMiddleware,
 } from "./modules/reversals/reversals.routes.js";
+import { createRiskRouter } from "./modules/risk/risk.routes.js";
 import { createSettlementsRouter } from "./modules/settlements/settlements.routes.js";
 import { createStatementsRouter } from "./modules/statements/statements.routes.js";
 import { createTransactionsRouter } from "./modules/transactions/transactions.routes.js";
@@ -58,11 +62,13 @@ export function createApp(options: AppOptions = {}): Express {
         callback(null, false);
       },
       credentials: true,
-      allowedHeaders: ["Content-Type", "x-csrf-token", "x-request-id", "Idempotency-Key"],
+      allowedHeaders: ["Content-Type", "x-csrf-token", "x-request-id", "x-reauth-token", "Idempotency-Key"],
     })
   );
   app.use(requestIdMiddleware);
   app.use(requestLoggerMiddleware);
+  // Raw body parser mounted strictly before express.json() for Stripe signature verification
+  app.use("/api/v1/webhooks", express.raw({ type: "application/json", limit: "256kb" }), createStripeWebhookRouter());
   app.use(express.json({ limit: "100kb" }));
 
   app.use(createHealthRouter(options.readinessChecks));
@@ -84,6 +90,7 @@ export function createApp(options: AppOptions = {}): Express {
   });
 
   app.use("/api/v1/auth", createAuthRouter());
+  app.use("/api/v1/admin", createAdminRouter());
   app.use("/api/v1", createCustomerRouter());
   app.use("/api/v1/beneficiaries", createBeneficiariesRouter());
   app.use("/api/v1/transfers", createTransfersRouter());
@@ -101,6 +108,8 @@ export function createApp(options: AppOptions = {}): Express {
   app.use("/api/v1/reversals", createReversalsRouter());
   app.use("/api/v1/disputes", createDisputesRouter());
   app.use("/api/v1/statements", createStatementsRouter());
+  app.use("/api/v1/calculations", createCalculationsRouter());
+  app.use("/api/v1/operations/risk-alerts", createRiskRouter());
   app.use("/api/v1/operations", createOperationsRouter());
 
   app.use(notFoundHandler);

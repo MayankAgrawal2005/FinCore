@@ -150,7 +150,7 @@ describe("Assessment 02 Financial REST APIs integration tests (isolated local te
       amountPaise: "50000",
       currency: "INR",
       status: "pending",
-      provider: "stripe_sandbox_pending",
+      provider: "razorpay_sandbox_pending",
     });
     const intentId = createRes.body.paymentIntent.id as string;
 

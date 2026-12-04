@@ -23,7 +23,12 @@ function isLocalHostname(connectionString?: string): boolean {
   if (!connectionString) return false;
   try {
     const parsed = new URL(connectionString);
-    return parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1" || parsed.hostname === "::1";
+    return (
+      parsed.hostname === "localhost" ||
+      parsed.hostname === "127.0.0.1" ||
+      parsed.hostname === "::1" ||
+      parsed.hostname === "postgres-test"
+    );
   } catch {
     return false;
   }

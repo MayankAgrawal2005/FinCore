@@ -40,6 +40,104 @@ services:
     networks:
       - fincore_net
 
+  analytics:
+    build:
+      context: .
+      dockerfile: apps/analytics/Dockerfile
+    container_name: fincore-analytics
+    profiles: ["full-stack"]
+    restart: unless-stopped
+    environment:
+      APP_ENV: ${NODE_ENV:-development}
+      LOG_LEVEL: INFO
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - fincore_net
+
+  backend:
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+    container_name: fincore-backend
+    profiles: ["full-stack"]
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres-test:
+        condition: service_healthy
+      analytics:
+        condition: service_healthy
+    environment:
+      NODE_ENV: ${CONTAINER_NODE_ENV:-test}
+      PORT: 5000
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+      BACKEND_URL: ${BACKEND_URL:-http://localhost:5000}
+      ANALYTICS_SERVICE_URL: http://analytics:8000
+      REDIS_URL: redis://redis:6379
+      TEST_DATABASE_URL: postgresql://${POSTGRES_TEST_USER:-fincore_test}:${POSTGRES_TEST_PASSWORD:-fincore_test_password}@postgres-test:5432/${POSTGRES_TEST_DB:-fincore_test}
+      TEST_DATABASE_SSL_MODE: disable
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-container-local-access-secret-minimum-32-chars}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-container-local-refresh-secret-minimum-32-chars}
+    ports:
+      - "127.0.0.1:5000:5000"
+    networks:
+      - fincore_net
+
+  worker:
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+    container_name: fincore-worker
+    profiles: ["full-stack"]
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres-test:
+        condition: service_healthy
+    command: ["node", "apps/backend/dist/workers/worker.js"]
+    environment:
+      NODE_ENV: ${CONTAINER_NODE_ENV:-test}
+      REDIS_URL: redis://redis:6379
+      TEST_DATABASE_URL: postgresql://${POSTGRES_TEST_USER:-fincore_test}:${POSTGRES_TEST_PASSWORD:-fincore_test_password}@postgres-test:5432/${POSTGRES_TEST_DB:-fincore_test}
+      TEST_DATABASE_SSL_MODE: disable
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-container-local-access-secret-minimum-32-chars}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-container-local-refresh-secret-minimum-32-chars}
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"const fs=require('fs');const ok=fs.readdirSync('/proc').some(d=>/^\\d+$/.test(d)&&(()=>{try{return fs.readFileSync('/proc/'+d+'/cmdline','utf8').includes('worker.js')}catch{return false}})());process.exit(ok?0:1)\""]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - fincore_net
+
+  frontend:
+    build:
+      context: .
+      dockerfile: apps/frontend/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:5000}
+    container_name: fincore-frontend
+    profiles: ["full-stack"]
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks:
+      - fincore_net
+
 volumes:
   fincore_redis_data:
   fincore_postgres_test_data:
