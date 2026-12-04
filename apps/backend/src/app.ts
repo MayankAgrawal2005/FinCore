@@ -7,23 +7,50 @@ import { openApiSpec } from "./config/openapi.js";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
 import { requestIdMiddleware } from "./middleware/request-id.js";
 import { requestLoggerMiddleware } from "./middleware/request-logger.js";
+import { createAuthRouter } from "./modules/auth/auth.routes.js";
+import { createBeneficiariesRouter } from "./modules/beneficiaries/beneficiaries.routes.js";
+import { createCustomerRouter } from "./modules/customer/customer.routes.js";
+import { createDisputesRouter } from "./modules/disputes/disputes.routes.js";
 import { createHealthRouter, type ReadinessChecks } from "./modules/health/health.routes.js";
+import { createOperationsRouter } from "./modules/operations/operations.routes.js";
+import { createTransactionsRouter } from "./modules/transactions/transactions.routes.js";
+import { createTransfersRouter } from "./modules/transfers/transfers.routes.js";
 
 export interface AppOptions {
   readinessChecks?: ReadinessChecks;
 }
 
+function resolveAllowedOrigins(): string[] {
+  const origins = new Set<string>([env.FRONTEND_URL]);
+  if (env.NODE_ENV !== "production") {
+    if (env.FRONTEND_URL.includes("localhost")) {
+      origins.add(env.FRONTEND_URL.replace("localhost", "127.0.0.1"));
+    } else if (env.FRONTEND_URL.includes("127.0.0.1")) {
+      origins.add(env.FRONTEND_URL.replace("127.0.0.1", "localhost"));
+    }
+  }
+  return Array.from(origins);
+}
+
 export function createApp(options: AppOptions = {}): Express {
   const app = express();
+  const allowedOrigins = resolveAllowedOrigins();
 
   app.use(helmet());
   app.use(
     cors({
-      origin: env.FRONTEND_URL,
+      origin: (origin, callback) => {
+        if (!origin || allowedOrigins.includes(origin)) {
+          callback(null, true);
+          return;
+        }
+        callback(null, false);
+      },
       credentials: true,
+      allowedHeaders: ["Content-Type", "x-csrf-token", "x-request-id", "Idempotency-Key"],
     })
   );
-  app.use(express.json({ limit: "1mb" }));
+  app.use(express.json({ limit: "100kb" }));
   app.use(requestIdMiddleware);
   app.use(requestLoggerMiddleware);
 
@@ -38,12 +65,20 @@ export function createApp(options: AppOptions = {}): Express {
     res.status(200).json({
       service: "fincore-backend",
       apiVersion: "v1",
-      status: "foundation-ready",
+      status: "assessment-01-ready",
       simulatedPlatform: true,
       docsUrl: "/api/docs",
       requestId: req.requestId ?? null,
     });
   });
+
+  app.use("/api/v1/auth", createAuthRouter());
+  app.use("/api/v1", createCustomerRouter());
+  app.use("/api/v1/beneficiaries", createBeneficiariesRouter());
+  app.use("/api/v1/transfers", createTransfersRouter());
+  app.use("/api/v1/transactions", createTransactionsRouter());
+  app.use("/api/v1/disputes", createDisputesRouter());
+  app.use("/api/v1/operations", createOperationsRouter());
 
   app.use(notFoundHandler);
   app.use(errorHandler);

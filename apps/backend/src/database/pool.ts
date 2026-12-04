@@ -1,19 +1,22 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { ConnectionOptions } from "node:tls";
-import { Pool } from "pg";
+import { Pool, type PoolClient } from "pg";
 import { env, PATHS } from "../config/env.js";
 import type { DependencyCheckResult } from "../utils/analytics-client.js";
 import { logger } from "../utils/logger.js";
 
 let poolInstance: Pool | null = null;
 
-export function resolveDatabaseConnectionString(useTestDb = env.NODE_ENV === "test"): string | undefined {
+export function resolveDatabaseConnectionString(
+  useTestDb = env.NODE_ENV === "test",
+  config: { DATABASE_URL?: string; TEST_DATABASE_URL?: string } = env
+): string | undefined {
   // Isolate tests from the cloud Supabase development database.
   if (useTestDb) {
-    return env.TEST_DATABASE_URL;
+    return config.TEST_DATABASE_URL;
   }
-  return env.DATABASE_URL;
+  return config.DATABASE_URL;
 }
 
 function isLocalHostname(connectionString?: string): boolean {
@@ -117,6 +120,25 @@ export async function checkDatabaseConnection(): Promise<DependencyCheckResult> 
       latencyMs: Date.now() - startedAt,
       message: error instanceof Error ? error.message : "PostgreSQL connection failed",
     };
+  }
+}
+
+export async function withTransaction<T>(fn: (client: PoolClient) => Promise<T>): Promise<T> {
+  const pool = getDatabasePool();
+  if (!pool) {
+    throw new Error("Database pool is not configured");
+  }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await fn(client);
+    await client.query("COMMIT");
+    return result;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
   }
 }
 

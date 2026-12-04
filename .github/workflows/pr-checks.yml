@@ -10,6 +10,27 @@ jobs:
     name: Node Workspaces (Frontend & Backend)
     runs-on: ubuntu-latest
 
+    services:
+      postgres-test:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: fincore_test
+          POSTGRES_PASSWORD: fincore_test_password
+          POSTGRES_DB: fincore_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd="pg_isready -U fincore_test -d fincore_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    env:
+      NODE_ENV: test
+      TEST_DATABASE_URL: postgresql://fincore_test:fincore_test_password@localhost:5433/fincore_test
+      TEST_DATABASE_SSL_MODE: disable
+      JWT_ACCESS_SECRET: ci-test-only-access-secret-minimum-32-chars
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -29,7 +50,7 @@ jobs:
       - name: Run typecheck
         run: npm run typecheck
 
-      - name: Run frontend and backend tests
+      - name: Run backend and frontend tests
         run: npm run test:backend && npm run test:frontend
 
       - name: Build workspaces

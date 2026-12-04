@@ -10,7 +10,7 @@ describe("Database isolation and TLS configuration", () => {
     });
 
     expect(parsed.TEST_DATABASE_URL).toBeUndefined();
-    expect(resolveDatabaseConnectionString(true)).toBeUndefined();
+    expect(resolveDatabaseConnectionString(true, parsed)).toBeUndefined();
   });
 
   it("enforces TLS certificate validation by default for primary database", () => {
