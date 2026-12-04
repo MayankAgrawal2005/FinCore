@@ -1,0 +1,17 @@
+node_modules
+.venv
+.git
+.env
+.env.*
+!.env.example
+apps/**/.env
+apps/**/.env.*
+!apps/**/.env.example
+apps/frontend/.next
+apps/backend/dist
+apps/frontend/test-results
+apps/frontend/playwright-report
+certs
+*.pem
+*.crt
+docs/evidence

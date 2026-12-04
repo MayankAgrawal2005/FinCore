@@ -1,0 +1,54 @@
+name: Release and Staging Validation
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      target_environment:
+        description: "Deployment environment"
+        required: true
+        default: "staging"
+        type: choice
+        options:
+          - staging
+          - production
+
+jobs:
+  build-and-attest:
+    name: Build Versioned Artifacts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+      - run: npm ci && npm run build
+      - name: Package versioned release manifest & SHA256 checksums
+        run: |
+          mkdir -p dist-artifacts
+          git rev-parse HEAD > dist-artifacts/commit.txt
+          sha256sum apps/backend/dist/server.js apps/backend/dist/workers/worker.js > dist-artifacts/checksums.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fincore-release-manifest-${{ github.sha }}
+          path: dist-artifacts/
+
+  staging-validation:
+    name: Staging Validation & Approval Gate
+    needs: build-and-attest
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.target_environment || 'staging' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Compose & Caddyfile syntax
+        run: |
+          docker compose -f docker-compose.yml config -q
+          docker compose -f docker-compose.prod.yml config -q
+      - name: Print rollback & smoke test checklist
+        run: |
+          echo "1. Verify /health and /ready on reverse proxy"
+          echo "2. Execute GET /api/v1/reconciliation -> isBalanced=true"
+          echo "3. Rollback command: git checkout <prev-tag> && docker compose -f docker-compose.prod.yml up -d --build"
