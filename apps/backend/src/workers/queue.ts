@@ -1,4 +1,4 @@
-import { Queue } from "bullmq";
+import { Queue, type ConnectionOptions } from "bullmq";
 import { Redis } from "ioredis";
 import { env } from "../config/env.js";
 import type { DependencyCheckResult } from "../utils/analytics-client.js";
@@ -6,6 +6,22 @@ import { logger } from "../utils/logger.js";
 
 let redisClient: Redis | null = null;
 const registeredQueues: Queue[] = [];
+
+export function buildBullRedisConnection(redisUrl = env.REDIS_URL): ConnectionOptions {
+  const parsed = new URL(redisUrl);
+  const dbPath = parsed.pathname.replace(/^\//, "");
+  const db = dbPath ? Number(dbPath) : undefined;
+  return {
+    host: parsed.hostname,
+    port: parsed.port ? Number(parsed.port) : 6379,
+    username: parsed.username ? decodeURIComponent(parsed.username) : undefined,
+    password: parsed.password ? decodeURIComponent(parsed.password) : undefined,
+    ...(db !== undefined && Number.isInteger(db) ? { db } : {}),
+    ...(parsed.protocol === "rediss:" ? { tls: { rejectUnauthorized: true } } : {}),
+    maxRetriesPerRequest: null,
+    enableReadyCheck: false,
+  };
+}
 
 export function getRedisClient(): Redis {
   if (redisClient) {
@@ -15,8 +31,9 @@ export function getRedisClient(): Redis {
   redisClient = new Redis(env.REDIS_URL, {
     lazyConnect: true,
     maxRetriesPerRequest: null,
-    enableReadyCheck: true,
+    enableReadyCheck: false,
     connectTimeout: 3000,
+    ...(env.REDIS_URL.startsWith("rediss:") ? { tls: { rejectUnauthorized: true } } : {}),
     retryStrategy: () => null,
   });
 
@@ -28,11 +45,15 @@ export function getRedisClient(): Redis {
 }
 
 export function createBullQueue(name: string): Queue {
+  const connection = buildBullRedisConnection();
   const queue = new Queue(name, {
     connection: {
-      url: env.REDIS_URL,
-      maxRetriesPerRequest: null,
+      ...connection,
+      enableOfflineQueue: false,
     },
+  });
+  queue.on("error", (err) => {
+    logger.warn({ queue: name, err: err.message }, "BullMQ queue warning");
   });
   registeredQueues.push(queue);
   return queue;
@@ -42,7 +63,9 @@ export async function checkRedisConnection(): Promise<DependencyCheckResult> {
   const client = new Redis(env.REDIS_URL, {
     lazyConnect: true,
     maxRetriesPerRequest: 0,
-    connectTimeout: 2000,
+    enableReadyCheck: false,
+    connectTimeout: 2500,
+    ...(env.REDIS_URL.startsWith("rediss:") ? { tls: { rejectUnauthorized: true } } : {}),
     retryStrategy: () => null,
   });
 

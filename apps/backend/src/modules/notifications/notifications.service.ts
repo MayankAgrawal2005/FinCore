@@ -51,17 +51,22 @@ export async function enqueueNotificationJob(input: NotificationPayload): Promis
       return { queued: true, warning: "Duplicate notification idempotencyKey skipped" };
     }
 
-    await notificationQueue.add(
-      input.eventType,
-      { ...input, jobRecordId: recordId },
-      {
-        jobId: input.idempotencyKey,
-        attempts: 3,
-        backoff: { type: "exponential", delay: 5000 },
-        removeOnComplete: 100,
-        removeOnFail: 200,
-      }
-    );
+    await Promise.race([
+      notificationQueue.add(
+        input.eventType,
+        { ...input, jobRecordId: recordId },
+        {
+          jobId: input.idempotencyKey,
+          attempts: 3,
+          backoff: { type: "exponential", delay: 5000 },
+          removeOnComplete: 100,
+          removeOnFail: 200,
+        }
+      ),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("Notification queue timed out")), 2000).unref()
+      ),
+    ]);
 
     return { queued: true, jobRecordId: recordId };
   } catch (error) {

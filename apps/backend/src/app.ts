@@ -36,12 +36,20 @@ export interface AppOptions {
 }
 
 function resolveAllowedOrigins(): string[] {
-  const origins = new Set<string>([env.FRONTEND_URL]);
+  const origins = new Set<string>([env.FRONTEND_URL.replace(/\/$/, "")]);
+  if (env.CORS_ALLOWED_ORIGINS) {
+    for (const raw of env.CORS_ALLOWED_ORIGINS.split(",")) {
+      const cleaned = raw.trim().replace(/\/$/, "");
+      if (cleaned && cleaned !== "*") {
+        origins.add(cleaned);
+      }
+    }
+  }
   if (env.NODE_ENV !== "production") {
     if (env.FRONTEND_URL.includes("localhost")) {
-      origins.add(env.FRONTEND_URL.replace("localhost", "127.0.0.1"));
+      origins.add(env.FRONTEND_URL.replace("localhost", "127.0.0.1").replace(/\/$/, ""));
     } else if (env.FRONTEND_URL.includes("127.0.0.1")) {
-      origins.add(env.FRONTEND_URL.replace("127.0.0.1", "localhost"));
+      origins.add(env.FRONTEND_URL.replace("127.0.0.1", "localhost").replace(/\/$/, ""));
     }
   }
   return Array.from(origins);
@@ -51,11 +59,25 @@ export function createApp(options: AppOptions = {}): Express {
   const app = express();
   const allowedOrigins = resolveAllowedOrigins();
 
+  const trustProxyRaw = env.TRUST_PROXY ?? (env.NODE_ENV === "production" ? "1" : undefined);
+  if (trustProxyRaw) {
+    const parsedProxy =
+      trustProxyRaw === "true"
+        ? true
+        : trustProxyRaw === "false"
+          ? false
+          : Number.isNaN(Number(trustProxyRaw))
+            ? trustProxyRaw
+            : Number(trustProxyRaw);
+    app.set("trust proxy", parsedProxy);
+  }
+
   app.use(helmet());
   app.use(
     cors({
       origin: (origin, callback) => {
-        if (!origin || allowedOrigins.includes(origin)) {
+        const normalizedOrigin = origin?.replace(/\/$/, "");
+        if (!normalizedOrigin || allowedOrigins.includes(normalizedOrigin)) {
           callback(null, true);
           return;
         }
@@ -65,6 +87,12 @@ export function createApp(options: AppOptions = {}): Express {
       allowedHeaders: ["Content-Type", "x-csrf-token", "x-request-id", "x-reauth-token", "Idempotency-Key"],
     })
   );
+  app.use(["/api", "/ready"], (_req, res, next) => {
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("Vary", "Origin, Cookie");
+    next();
+  });
   app.use(requestIdMiddleware);
   app.use(requestLoggerMiddleware);
   // Raw body parser mounted strictly before express.json() for Stripe signature verification

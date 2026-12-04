@@ -24,7 +24,7 @@ export interface ReadinessResponse {
   };
 }
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
+import { API_BASE_URL } from "@/lib/api";
 
 async function fetchBackendReadiness(): Promise<ReadinessResponse> {
   const response = await fetch(`${API_BASE_URL}/ready`, {
@@ -72,7 +72,8 @@ export function ServiceStatus() {
             Foundation Service Connectivity
           </h2>
           <p className="text-sm text-slate-600">
-            Live status queried from Express backend (<code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">{API_BASE_URL}/ready</code>)
+            Live status queried from Express backend (
+            <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">{`${API_BASE_URL}/ready`}</code>)
           </p>
         </div>
         <button
@@ -93,9 +94,13 @@ export function ServiceStatus() {
         >
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <div>
-            <p className="font-medium">Unable to reach Express backend at {API_BASE_URL}</p>
+            <p className="font-medium">
+              Unable to reach Express backend at {API_BASE_URL || "the API proxy gateway"}
+            </p>
             <p className="mt-1 text-rose-700">
-              {error instanceof Error ? error.message : "Network request failed. Ensure the backend is running on port 5000."}
+              {error instanceof Error
+                ? error.message
+                : "Network request failed. Ensure the backend service is reachable."}
             </p>
           </div>
         </div>
