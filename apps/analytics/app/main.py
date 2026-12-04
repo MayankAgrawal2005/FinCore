@@ -35,6 +35,13 @@ app = FastAPI(
     title="FinCore Analytics Service (Simulated)",
     version="0.2.0",
     description="Bounded internal Decimal financial calculation and rule-based risk analytics service for FinCore.",
+    telemetry={
+        "tracing": False,
+        "metrics": False,
+        "logs": False,
+        "operation_spans": False,
+        "auto_configure": False,
+    },
 )
 
 
