@@ -57,7 +57,7 @@ export async function enqueueNotificationJob(input: NotificationPayload): Promis
       {
         jobId: input.idempotencyKey,
         attempts: 3,
-        backoff: { type: "exponential", delay: 2000 },
+        backoff: { type: "exponential", delay: 5000 },
         removeOnComplete: 100,
         removeOnFail: 200,
       }
@@ -76,6 +76,50 @@ export async function enqueueNotificationJob(input: NotificationPayload): Promis
   }
 }
 
+const MAILTRAP_SANDBOX_BASE = "https://sandbox.api.mailtrap.io/api/send";
+
+function readSandboxEnv(key: string, envValue?: string): string | undefined {
+  return (env.NODE_ENV === "test" ? process.env[key] : undefined) ?? envValue ?? process.env[key];
+}
+
+export async function notifyCustomerByTransactionId(params: {
+  transactionId: string;
+  eventType: "REFUND_COMPLETED" | "REVERSAL_COMPLETED";
+  idempotencyKey: string;
+  subject: string;
+  message: string;
+}): Promise<void> {
+  const pool = getDatabasePool();
+  if (!pool) return;
+
+  try {
+    const res = await pool.query<{ email: string }>(
+      `SELECT u.email
+       FROM fincore.transactions t
+       JOIN fincore.users u ON u.id = t.initiated_by_user_id
+       WHERE t.id = $1`,
+      [params.transactionId]
+    );
+    const email = res.rows[0]?.email;
+    if (!email) return;
+
+    await enqueueNotificationJob({
+      channel: "email",
+      recipient: email,
+      eventType: params.eventType,
+      entityId: params.transactionId,
+      idempotencyKey: params.idempotencyKey,
+      subject: params.subject,
+      message: params.message,
+    });
+  } catch (err) {
+    logger.warn(
+      { err: err instanceof Error ? err.message : "unknown", transactionId: params.transactionId },
+      "Post-commit transaction customer notification skipped cleanly"
+    );
+  }
+}
+
 export async function processNotificationDelivery(
   payload: NotificationPayload & { jobRecordId?: string }
 ): Promise<{ status: "sent" | "failed" | "sandbox_skipped"; detail: string }> {
@@ -87,61 +131,69 @@ export async function processNotificationDelivery(
 
   try {
     if (payload.channel === "email") {
-      const token = env.MAILTRAP_API_TOKEN;
-      const inboxId = env.MAILTRAP_INBOX_ID;
+      const token = readSandboxEnv("MAILTRAP_API_TOKEN", env.MAILTRAP_API_TOKEN);
+      const inboxId = readSandboxEnv("MAILTRAP_INBOX_ID", env.MAILTRAP_INBOX_ID);
+      const senderEmail = readSandboxEnv("MAILTRAP_SENDER_EMAIL", env.MAILTRAP_SENDER_EMAIL) ?? "sandbox@fincore.demo";
+
       if (!token || !inboxId) {
         status = "sandbox_skipped";
         lastError = "Mailtrap sandbox credentials (MAILTRAP_API_TOKEN, MAILTRAP_INBOX_ID) not configured";
       } else {
-        const res = await fetch(`https://sandbox.api.mailtrap.io/api/send/${inboxId}`, {
+        const res = await fetch(`${MAILTRAP_SANDBOX_BASE}/${encodeURIComponent(inboxId)}`, {
           method: "POST",
           headers: {
             Authorization: `Bearer ${token}`,
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            from: { email: env.MAILTRAP_SENDER_EMAIL ?? "sandbox@fincore.demo", name: "FinCore Sandbox" },
+            from: { email: senderEmail, name: "FinCore Sandbox" },
             to: [{ email: payload.recipient }],
             subject: payload.subject ?? `FinCore Notice: ${payload.eventType}`,
             text: payload.message,
+            category: payload.eventType,
           }),
-          signal: AbortSignal.timeout(5000),
+          signal: AbortSignal.timeout(8000),
         });
         if (!res.ok) {
-          throw new Error(`Mailtrap sandbox returned HTTP ${res.status}`);
+          const errBody = await res.text().catch(() => "");
+          throw new Error(`Mailtrap sandbox returned HTTP ${res.status}${errBody ? `: ${errBody.slice(0, 120)}` : ""}`);
         }
         const json = (await res.json()) as { message_ids?: string[] };
         status = "sent";
         providerMessageId = json.message_ids?.[0] ?? "mailtrap-sandbox-ok";
       }
     } else {
-      const sid = env.TWILIO_ACCOUNT_SID;
-      const auth = env.TWILIO_AUTH_TOKEN;
-      const fromNum = env.TWILIO_FROM_NUMBER;
-      if (!sid || !auth || !fromNum) {
+      const sid = readSandboxEnv("TWILIO_ACCOUNT_SID", env.TWILIO_ACCOUNT_SID);
+      const auth = readSandboxEnv("TWILIO_AUTH_TOKEN", env.TWILIO_AUTH_TOKEN);
+      const fromNum = readSandboxEnv("TWILIO_FROM_NUMBER", env.TWILIO_FROM_NUMBER);
+      const approvedRecipient = readSandboxEnv("TWILIO_TEST_RECIPIENT", env.TWILIO_TEST_RECIPIENT);
+
+      if (!sid || !auth || !fromNum || !approvedRecipient) {
         status = "sandbox_skipped";
-        lastError = "Twilio test credentials (TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM_NUMBER) not configured";
+        lastError =
+          "Twilio trial SMS skipped cleanly: configure TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM_NUMBER, and verified TWILIO_TEST_RECIPIENT (never sends to arbitrary numbers)";
       } else {
         const form = new URLSearchParams({
-          To: payload.recipient,
+          To: approvedRecipient,
           From: fromNum,
           Body: payload.message,
         });
-        const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
+        const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sid)}/Messages.json`, {
           method: "POST",
           headers: {
             Authorization: `Basic ${Buffer.from(`${sid}:${auth}`).toString("base64")}`,
             "Content-Type": "application/x-www-form-urlencoded",
           },
           body: form.toString(),
-          signal: AbortSignal.timeout(5000),
+          signal: AbortSignal.timeout(8000),
         });
         if (!res.ok) {
-          throw new Error(`Twilio test API returned HTTP ${res.status}`);
+          const errBody = await res.text().catch(() => "");
+          throw new Error(`Twilio trial API returned HTTP ${res.status}${errBody ? `: ${errBody.slice(0, 120)}` : ""}`);
         }
         const json = (await res.json()) as { sid?: string };
         status = "sent";
-        providerMessageId = json.sid ?? "twilio-test-ok";
+        providerMessageId = json.sid ?? "twilio-trial-ok";
       }
     }
   } catch (error) {

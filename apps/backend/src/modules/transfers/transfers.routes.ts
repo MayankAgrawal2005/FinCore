@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireAuth, requireCsrf, verifyAndConsumeSensitiveToken } from "../../middleware/auth.js";
 import { AppError } from "../../utils/errors.js";
 import { evaluateAndPersistRiskAlert } from "../risk/risk.service.js";
+import { enqueueNotificationJob } from "../notifications/notifications.service.js";
 import { executeTransfer } from "./transfers.service.js";
 
 const createTransferSchema = z
@@ -56,13 +57,23 @@ export function createTransfersRouter(): Router {
       });
 
       if (!result.idempotentReplay) {
-        // Non-blocking decision-support risk evaluation (never alters balances or rolls back transfer)
+        // Non-blocking decision-support risk evaluation & post-commit notification
         await evaluateAndPersistRiskAlert({
           transactionId: result.transaction.id,
           userId: req.user!.userId,
           amountPaise: result.transaction.amountPaise,
           requestId: req.requestId,
         }).catch(() => undefined);
+
+        void enqueueNotificationJob({
+          channel: "email",
+          recipient: req.user!.email,
+          eventType: "TRANSFER_COMPLETED",
+          entityId: result.transaction.id,
+          idempotencyKey: `notif-xfer-${result.transaction.id}`,
+          subject: `FinCore Transfer Sent (${result.transaction.reference})`,
+          message: `Your simulated INR transfer ${result.transaction.reference} for ${result.transaction.amountPaise} paise succeeded cleanly.`,
+        });
       }
 
       res.status(result.idempotentReplay ? 200 : 201).json({

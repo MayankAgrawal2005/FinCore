@@ -9,6 +9,7 @@ import {
   verifyAndConsumeSensitiveToken,
 } from "../../middleware/auth.js";
 import { AppError } from "../../utils/errors.js";
+import { notifyCustomerByTransactionId } from "../notifications/notifications.service.js";
 import { executeReversal } from "./reversals.service.js";
 
 export const reverseTransactionSchema = z
@@ -63,6 +64,16 @@ export function createTransactionReversalHandler() {
         idempotencyKey: parsed.idempotencyKey,
         requestId: req.requestId,
       });
+
+      if (!result.idempotentReplay) {
+        void notifyCustomerByTransactionId({
+          transactionId: originalTransactionId,
+          eventType: "REVERSAL_COMPLETED",
+          idempotencyKey: `notif-reversal-${result.reversal.id}`,
+          subject: `FinCore Simulated Reversal Completed (${result.reversal.reversalReference})`,
+          message: `Transaction reversal ${result.reversal.reversalReference} for ${result.reversal.amountPaise} paise was executed: ${result.reversal.reason}.`,
+        });
+      }
 
       res.status(result.idempotentReplay ? 200 : 201).json({
         simulatedPlatform: true,

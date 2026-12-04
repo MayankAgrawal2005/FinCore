@@ -9,6 +9,7 @@ import {
   verifyAndConsumeSensitiveToken,
 } from "../../middleware/auth.js";
 import { AppError } from "../../utils/errors.js";
+import { notifyCustomerByTransactionId } from "../notifications/notifications.service.js";
 import { executeRefund } from "./refunds.service.js";
 
 const createRefundSchema = z
@@ -58,6 +59,16 @@ export function createRefundsRouter(): Router {
         idempotencyKey: parsed.idempotencyKey,
         requestId: req.requestId,
       });
+
+      if (!result.idempotentReplay) {
+        void notifyCustomerByTransactionId({
+          transactionId: parsed.originalTransactionId,
+          eventType: "REFUND_COMPLETED",
+          idempotencyKey: `notif-refund-${result.refund.id}`,
+          subject: `FinCore Simulated Refund Processed (${result.refund.refundReference})`,
+          message: `Refund ${result.refund.refundReference} for ${result.refund.amountPaise} paise was processed: ${result.refund.reason}.`,
+        });
+      }
 
       res.status(result.idempotentReplay ? 200 : 201).json({
         simulatedPlatform: true,
