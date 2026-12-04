@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { parsePercentageToBps } from "./money";
 import { getPermissions, getRoleConfig, ROLE_CONFIG, ROLE_PERMISSIONS } from "./rbac";
 
 describe("Frontend RBAC Role Matrix", () => {
@@ -51,5 +52,15 @@ describe("Frontend RBAC Role Matrix", () => {
     ]);
 
     expect(getPermissions("customer").canViewOverview).toBe(false);
+  });
+
+  it("converts transaction fee percentages to integer basis points and rejects fractional basis points", () => {
+    expect(parsePercentageToBps("1.5")).toBe("150");
+    expect(parsePercentageToBps("0.5")).toBe("50");
+    expect(parsePercentageToBps("0")).toBe("0");
+    expect(parsePercentageToBps("50")).toBe("5000");
+    expect(parsePercentageToBps("1.255")).toBeNull();
+    expect(parsePercentageToBps("50.01")).toBeNull();
+    expect(parsePercentageToBps("-1")).toBeNull();
   });
 });

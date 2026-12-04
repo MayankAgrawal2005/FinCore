@@ -143,14 +143,19 @@ Summary of fixes & enhancements:
     - Tailored role-specific sidebars, titles, dashboards, read-only guards (`RoleAccessDenied`), Financial Reports SVG charts + Python verification, and React Query 401/403/404 non-retry handling.
   - Home/Auth UI & Webhook Proxy:
     - Preserved updated landing page, `/login` & `/register` password visibility toggles, and `scripts/razorpay-webhook-proxy.mjs`.
+  - Customer Hold Visibility, Transfer Validation, Financial Calculator & UI Polish:
+    - Customer Dashboard & Wallet (`/customer`, `/customer/wallet`) now prominently display Total Wallet Balance, Available Balance, and Held / Reserved Balance (`Available = Total - Held`) with amber held-funds indicator and auto-refresh/manual refresh.
+    - Added read-only `"Funds on Hold"` section on `/customer/wallet` showing hold reference, held amount, customer-safe reason, status (`Active`, `Released`, `Captured`, `Expired`), and creation/expiration/resolution timestamps, while rejecting non-staff release attempts on staff-created holds (`403 FORBIDDEN`).
+    - Updated `/customer/send` transfer flow & backend `INSUFFICIENT_FUNDS` checks to validate against `availableBalancePaise` with exact total/held/available breakdown message, disabling submit buttons when exceeding available balance, and synchronizing wallet/holds/transactions queries.
+    - Refactored Finance overview calculator to `"Financial Calculator"` accepting `Transaction Fee (%)` (converted client-side via `parsePercentageToBps`) with clean finance terminology across reports, risk alerts, finance, and customer payment-intents pages.
 Latest observed test results (all run against isolated TEST_DATABASE_URL where DB applies):
   - npm run typecheck -> PASS (0 errors)
   - npm run lint -> PASS (0 errors, 0 warnings)
   - npm run build -> PASS (Next.js 26/26 static pages + backend tsc)
-  - npm run test:frontend -> 11 files passed, 21 passed
-  - npm run test:backend -> 9 files passed, 30 passed (includes rbac.matrix.integration.test.ts)
-  - npm run test:analytics -> 7 passed (pytest, 0.93s)
-  - npx playwright test --config=apps/frontend/playwright.config.ts --workers=1 -> 8 passed (20.7s across all 5 roles, Holds & Settlements, Python simulator, transfers, statements & refunds)
+  - npm run test:frontend -> 12 files passed, 25 passed
+  - npm run test:backend -> 9 files passed, 31 passed (includes rbac.matrix.integration.test.ts + customer held-balance & transfer block coverage)
+  - npm run test:analytics -> 7 passed (pytest, 1.31s)
+  - npx playwright test --config=apps/frontend/playwright.config.ts --workers=1 -> 8 passed (25.0s across all 5 roles, Holds & Settlements, Financial Calculator, cross-session customer hold visibility & transfer enforcement, statements & refunds)
 ```
 
 ## Consolidated Assessments 04–15 Tracking Log

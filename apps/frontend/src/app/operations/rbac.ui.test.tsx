@@ -1,6 +1,7 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import OperationsLayout from "@/app/operations/layout";
+import OperationsOverviewPage from "@/app/operations/page";
 import OperationsAdminPage from "@/app/operations/admin/page";
 import OperationsDisputesPage from "@/app/operations/disputes/page";
 import OperationsFinancePage from "@/app/operations/finance/page";
@@ -115,6 +116,59 @@ function mockRoleSession(role: string) {
               },
             ],
           },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    if (url.includes("/api/v1/operations/overview")) {
+      return new Response(
+        JSON.stringify({
+          simulatedPlatform: true,
+          role,
+          overview: {
+            totalTransactions: 5,
+            completedTransactions: 5,
+            failedTransactions: 0,
+            totalVolumePaise: "500000",
+            financeMetrics: {
+              incomingFundingVolumePaise: "500000",
+              outgoingTransferVolumePaise: "0",
+              refundedCount: 0,
+              refundedVolumePaise: "0",
+              reversedCount: 0,
+              reversedVolumePaise: "0",
+              activeHoldsCount: 1,
+              activeHoldsPaise: "30000",
+              pendingSettlements: 0,
+            },
+            recentActivity: [],
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    if (url.includes("/api/v1/calculations/fee")) {
+      return new Response(
+        JSON.stringify({
+          amount_paise: "100000",
+          fee_paise: "1500",
+          net_amount_paise: "98500",
+          total_debit_paise: "101500",
+          fee_inr: "15.00",
+          rounding_policy: "ROUND_HALF_EVEN",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    if (url.includes("/api/v1/calculations/interest")) {
+      return new Response(
+        JSON.stringify({
+          principal_paise: "100000",
+          interest_paise: "1603",
+          maturity_paise: "101603",
+          interest_inr: "16.03",
+          day_count_convention: "ACT/365",
+          rounding_policy: "ROUND_HALF_EVEN",
         }),
         { status: 200, headers: { "Content-Type": "application/json" } }
       );
@@ -331,8 +385,50 @@ describe("Staff Role UI Isolation & Charts", () => {
     await waitFor(() => {
       expect(screen.getByRole("img", { name: /Daily completed transaction volume chart/i })).toBeInTheDocument();
     });
-    expect(screen.getByText(/FastAPI Decimal: VERIFIED/i)).toBeInTheDocument();
-    expect(screen.getByText(/SQL Invariant: BALANCED/i)).toBeInTheDocument();
+    expect(screen.getByText(/Independent Verification: VERIFIED/i)).toBeInTheDocument();
+    expect(screen.getByText(/Ledger Invariant: BALANCED/i)).toBeInTheDocument();
+  });
+
+  it("converts Financial Calculator fee percentage to integer bps, rejects fractional bps, and avoids developer labels", async () => {
+    mockRoleSession("finance_admin");
+    render(
+      <Providers>
+        <OperationsOverviewPage />
+      </Providers>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "Finance Administration Overview" })).toBeInTheDocument();
+      expect(screen.getByText("Financial Calculator")).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/Python FastAPI Decimal Simulation/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/For estimation purposes only/i)).toBeInTheDocument();
+
+    // Fractional basis point (>2 decimal places) must be rejected without calling API
+    fireEvent.change(screen.getByLabelText("Transaction Fee (%)"), {
+      target: { value: "1.255" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Calculate" }));
+    await waitFor(() => {
+      expect(screen.getByText(/up to 2 decimal places/i)).toBeInTheDocument();
+    });
+
+    // Valid percentage 1.5% -> 150 bps forwarded cleanly to /api/v1/calculations/fee
+    fireEvent.change(screen.getByLabelText("Transaction Fee (%)"), {
+      target: { value: "1.5" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Calculate" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Estimated Transaction Fee")).toBeInTheDocument();
+    });
+    expect(screen.getByText("₹15.00")).toBeInTheDocument();
+    expect(screen.getByText("₹1,016.03")).toBeInTheDocument();
+    const feeCall = vi
+      .mocked(globalThis.fetch)
+      .mock.calls.find(([reqUrl]) => String(reqUrl).includes("/api/v1/calculations/fee"));
+    expect(feeCall).toBeDefined();
+    expect(String(feeCall?.[1]?.body)).toContain('"feeBps":"150"');
   });
 
   it("renders Holds, Settlements, Total/Held/Available balances, and Reconciliation cleanly for finance_admin and read-only for operations_analyst", async () => {

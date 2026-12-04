@@ -361,4 +361,144 @@ describe("RBAC Permission Matrix & Role Isolation Regression Suite", () => {
       .set("x-csrf-token", support.csrfToken);
     expect(refreshAfterRoleChange.status).toBe(401);
   });
+
+  it("verifies INR 1,000/300/700 held-balance visibility, transfer blocking, administrative hold 403, multiple holds, and ledger reconciliation", async () => {
+    const aarav = await loginAs(app, "aarav.customer@fincore.demo");
+    const finance = await loginAs(app, "finance.admin@fincore.demo");
+
+    // Register a clean synthetic customer with exact INR 1,000.00 (100000 paise) funded from Aarav
+    const newCustEmail = `hold.verify.${Date.now()}@fincore.demo`;
+    const regAgent = request.agent(app);
+    const regRes = await regAgent.post("/api/v1/auth/register").send({
+      fullName: "Neha HoldTest",
+      email: newCustEmail,
+      password: TEST_DEMO_PASSWORD,
+      phone: "+91-9000000099",
+    });
+    expect(regRes.status).toBe(201);
+    const custWallet = await regAgent.get("/api/v1/wallets/me");
+    const custWalletId = custWallet.body.wallet.id as string;
+    const custWalletCode = custWallet.body.wallet.walletCode as string;
+    const custCsrf = regRes.body.csrfToken as string;
+
+    const fundRes = await aarav.agent
+      .post("/api/v1/transfers")
+      .set("x-csrf-token", aarav.csrfToken)
+      .send({
+        recipientWalletCode: custWalletCode,
+        amountPaise: "100000",
+        description: "Fund INR 1,000.00 for hold test",
+        idempotencyKey: `fund-1k-${Date.now()}`,
+      });
+    expect(fundRes.status).toBe(201);
+
+    // Add Priya as beneficiary for Neha
+    const benRes = await regAgent
+      .post("/api/v1/beneficiaries")
+      .set("x-csrf-token", custCsrf)
+      .send({ walletCode: "FCW-100002", nickname: "Priya" });
+    expect(benRes.status).toBe(201);
+
+    // 1. Finance Admin places an INR 300.00 (30000 paise) administrative hold
+    const holdRes = await finance.agent
+      .post("/api/v1/holds")
+      .set("x-csrf-token", finance.csrfToken)
+      .send({
+        walletId: custWalletId,
+        amountPaise: "30000",
+        reason: "Administrative compliance review",
+        idempotencyKey: `admin-hold-300-${Date.now()}`,
+      });
+    expect(holdRes.status).toBe(201);
+    const adminHoldId = holdRes.body.hold.id as string;
+
+    // Customer sees Total=100000, Held=30000, Available=70000 + read-only hold list
+    const wAfterHold = await regAgent.get("/api/v1/wallets/me");
+    expect(wAfterHold.body.wallet.balancePaise).toBe("100000");
+    expect(wAfterHold.body.wallet.heldBalancePaise).toBe("30000");
+    expect(wAfterHold.body.wallet.availableBalancePaise).toBe("70000");
+
+    const custHolds = await regAgent.get("/api/v1/holds");
+    expect(custHolds.status).toBe(200);
+    expect(custHolds.body.holds).toHaveLength(1);
+    expect(custHolds.body.holds[0].holdReference).toBe(holdRes.body.hold.holdReference);
+
+    // 2. Customer CANNOT release administrative hold (403 FORBIDDEN)
+    const custReleaseAttempt = await regAgent
+      .post(`/api/v1/holds/${adminHoldId}/release`)
+      .set("x-csrf-token", custCsrf)
+      .send({ reason: "Unauthorized self-release" });
+    expect(custReleaseAttempt.status).toBe(403);
+
+    // 3. Attempting to transfer INR 1,000.00 is rejected with informative held-balance message
+    const blockedXfer = await regAgent
+      .post("/api/v1/transfers")
+      .set("x-csrf-token", custCsrf)
+      .send({
+        recipientWalletCode: "FCW-100002",
+        amountPaise: "100000",
+        idempotencyKey: `blocked-1k-${Date.now()}`,
+      });
+    expect(blockedXfer.status).toBe(400);
+    expect(blockedXfer.body.error.code).toBe("INSUFFICIENT_FUNDS");
+    expect(blockedXfer.body.error.message).toContain("1,000.00");
+    expect(blockedXfer.body.error.message).toContain("300.00");
+    expect(blockedXfer.body.error.message).toContain("700.00");
+    expect(blockedXfer.body.error.details.availableBalancePaise).toBe("70000");
+
+    // 4. Transferring exact available INR 700.00 (70000 paise) succeeds
+    const validXfer = await regAgent
+      .post("/api/v1/transfers")
+      .set("x-csrf-token", custCsrf)
+      .send({
+        recipientWalletCode: "FCW-100002",
+        amountPaise: "70000",
+        idempotencyKey: `valid-700-${Date.now()}`,
+      });
+    expect(validXfer.status).toBe(201);
+
+    const wAfterSpend = await regAgent.get("/api/v1/wallets/me");
+    expect(wAfterSpend.body.wallet.balancePaise).toBe("30000");
+    expect(wAfterSpend.body.wallet.heldBalancePaise).toBe("30000");
+    expect(wAfterSpend.body.wallet.availableBalancePaise).toBe("0");
+
+    // 5. Finance Admin releases INR 300.00 hold -> Total=30000, Held=0, Available=30000
+    const finRelease = await finance.agent
+      .post(`/api/v1/holds/${adminHoldId}/release`)
+      .set("x-csrf-token", finance.csrfToken)
+      .send({ reason: "Verification cleared" });
+    expect(finRelease.status).toBe(200);
+
+    const wAfterRelease = await regAgent.get("/api/v1/wallets/me");
+    expect(wAfterRelease.body.wallet.balancePaise).toBe("30000");
+    expect(wAfterRelease.body.wallet.heldBalancePaise).toBe("0");
+    expect(wAfterRelease.body.wallet.availableBalancePaise).toBe("30000");
+
+    // 6. Multiple simultaneous holds + expiration restore
+    const holdA = await finance.agent
+      .post("/api/v1/holds")
+      .set("x-csrf-token", finance.csrfToken)
+      .send({ walletId: custWalletId, amountPaise: "10000", idempotencyKey: `multi-a-${Date.now()}` });
+    const holdB = await finance.agent
+      .post("/api/v1/holds")
+      .set("x-csrf-token", finance.csrfToken)
+      .send({ walletId: custWalletId, amountPaise: "15000", idempotencyKey: `multi-b-${Date.now()}` });
+    expect(holdA.status).toBe(201);
+    expect(holdB.status).toBe(201);
+
+    const wMulti = await regAgent.get("/api/v1/wallets/me");
+    expect(wMulti.body.wallet.heldBalancePaise).toBe("25000");
+    expect(wMulti.body.wallet.availableBalancePaise).toBe("5000");
+
+    const expA = await finance.agent
+      .post(`/api/v1/holds/${holdA.body.hold.id}/expire`)
+      .set("x-csrf-token", finance.csrfToken)
+      .send({ reason: "Expired hold test" });
+    expect(expA.status).toBe(200);
+    expect((await regAgent.get("/api/v1/wallets/me")).body.wallet.availableBalancePaise).toBe("15000");
+
+    // Global double-entry invariant strictly balanced
+    const recon = await reconcileLedgerAccounts();
+    expect(recon.isBalanced).toBe(true);
+  });
 });

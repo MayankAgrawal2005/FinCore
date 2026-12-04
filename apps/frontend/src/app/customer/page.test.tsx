@@ -29,6 +29,8 @@ describe("CustomerOverviewPage", () => {
               currency: "INR",
               status: "active",
               balancePaise: "2250000",
+              heldBalancePaise: "30000",
+              availableBalancePaise: "2220000",
               incomingTotalPaise: "2500000",
               outgoingTotalPaise: "250000",
               completedTransactionsCount: 2,
@@ -71,7 +73,9 @@ describe("CustomerOverviewPage", () => {
 
     await waitFor(() => {
       expect(screen.getByText(/Welcome back, Aarav Sharma/i)).toBeInTheDocument();
+      expect(screen.getAllByText("₹22,200.00").length).toBeGreaterThan(0);
       expect(screen.getByText("₹22,500.00")).toBeInTheDocument();
+      expect(screen.getAllByText("₹300.00").length).toBeGreaterThan(0);
       expect(screen.getByText("TXN-SEED-XFER-0001")).toBeInTheDocument();
       expect(screen.getByText("Completed")).toBeInTheDocument();
     });

@@ -39,7 +39,7 @@ test.describe("Assessment 02 Customer & Finance Admin Flows E2E", () => {
     await page.getByRole("link", { name: "Top-Up Intents" }).click();
     await page.waitForURL("**/customer/payment-intents");
     await expect(
-      page.getByText(/(Provider Integration Pending \(Assessment 08\)|Razorpay Test Mode Active)/i)
+      page.getByText(/(Sandbox Payment Configuration Pending|Razorpay Test Mode Active)/i)
     ).toBeVisible();
 
     await page.getByLabel("Amount (Simulated INR)").fill("750.00");
