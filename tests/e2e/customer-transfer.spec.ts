@@ -8,10 +8,10 @@ test.describe("FinCore Customer Journey E2E", () => {
   }) => {
     // 1. Login as seeded customer Aarav Sharma
     await page.goto("/login");
-    await expect(page.getByText("Simulated Finance Platform — No Real Money")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Sign in to FinCore" })).toBeVisible();
 
     await page.getByLabel("Email Address").fill("aarav.customer@fincore.demo");
-    await page.getByLabel("Password").fill(DEMO_PASSWORD);
+    await page.getByLabel("Password", { exact: true }).fill(DEMO_PASSWORD);
     await page.getByRole("button", { name: "Sign In" }).click();
 
     await page.waitForURL("**/customer");

@@ -126,6 +126,33 @@ Next action:
   3. Cloud VM host, domain DNS, and staging/production deployment environment — Docker production compose (`docker-compose.prod.yml`), Caddy TLS proxy (`deploy/caddy/Caddyfile`), and isolated encrypted backup/restore drill (`docs/evidence/assessment-14/backup-restore-drill.txt`) are verified; live public HTTPS deployment requires hosting provisioning.
   4. GitHub branch review/approval & merge — CI (`Node Workspaces`, `Python Analytics & Risk Service`, `Security & Container Build Verification`) passed cleanly on `feature/complete-fincore`.
 
+## Final Functional, RBAC & UI Verification (`fix/final-rbac-analytics-and-ui`)
+```text
+Branch: fix/final-rbac-analytics-and-ui (branched from main at e66a850)
+Status: VERIFIED (ready for user review / push; not merged or deployed)
+Verified date: 2026-12-04
+Summary of fixes & enhancements:
+  - Root causes fixed:
+    1. Fixed GET /api/v1/operations/overview 500 error caused by querying non-existent `rule_code` column on `fincore.risk_alerts` (switched to `alert_reference` + `flags`).
+    2. Fixed GET /api/v1/operations/reports query that joined `fincore.payment_intents` on non-existent `transaction_id` column (switched to direct `fincore.payment_intents` Razorpay succeeded aggregation).
+    3. Fixed /operations/finance crash (`Cannot read properties of undefined (reading 'checkedAccounts')`) by aligning frontend with actual `/api/v1/reconciliation` payload (`accountCount`, `mismatchCount`, `accounts`), and added Total/Held/Available account & customer balance tables plus full Hold (create/release/capture/expire) and Settlement (create/processing/settled/failed/cancelled) controls.
+    4. Fixed `GET /api/v1/holds` and `GET /api/v1/holds/:id` to left-join `destination_wallet_code` for Capture workflows.
+    5. Fixed Finance Overview Python Decimal Simulator `net_amount_paise` field mismatch with FastAPI `FeeCalculationResponse`, and `/ready` `dependencies.*` parsing in Platform Admin console & audit pages.
+  - RBAC & Role Dashboards:
+    - Enforced strict 5-role permissions across operations, disputes (`support_agent` only mutations), holds, settlements, refunds/reversals (`finance_admin` only), risk alerts, reconciliation, reports, calculations, and admin (`platform_admin` only + `LAST_ADMIN_PROTECTED` + session revocation on role change).
+    - Tailored role-specific sidebars, titles, dashboards, read-only guards (`RoleAccessDenied`), Financial Reports SVG charts + Python verification, and React Query 401/403/404 non-retry handling.
+  - Home/Auth UI & Webhook Proxy:
+    - Preserved updated landing page, `/login` & `/register` password visibility toggles, and `scripts/razorpay-webhook-proxy.mjs`.
+Latest observed test results (all run against isolated TEST_DATABASE_URL where DB applies):
+  - npm run typecheck -> PASS (0 errors)
+  - npm run lint -> PASS (0 errors, 0 warnings)
+  - npm run build -> PASS (Next.js 26/26 static pages + backend tsc)
+  - npm run test:frontend -> 11 files passed, 21 passed
+  - npm run test:backend -> 9 files passed, 30 passed (includes rbac.matrix.integration.test.ts)
+  - npm run test:analytics -> 7 passed (pytest, 0.93s)
+  - npx playwright test --config=apps/frontend/playwright.config.ts --workers=1 -> 8 passed (20.7s across all 5 roles, Holds & Settlements, Python simulator, transfers, statements & refunds)
+```
+
 ## Consolidated Assessments 04–15 Tracking Log
 ```text
 Assessments: 04 through 15
