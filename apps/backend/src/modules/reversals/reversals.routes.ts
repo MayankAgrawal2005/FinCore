@@ -1,7 +1,13 @@
 import { Router } from "express";
 import { z } from "zod";
 import { getDatabasePool } from "../../database/pool.js";
-import { requireAuth, requireCsrf, requireRoles, STAFF_ROLES } from "../../middleware/auth.js";
+import {
+  requireAuth,
+  requireCsrf,
+  requireRoles,
+  STAFF_ROLES,
+  verifyAndConsumeSensitiveToken,
+} from "../../middleware/auth.js";
 import { AppError } from "../../utils/errors.js";
 import { executeReversal } from "./reversals.service.js";
 
@@ -34,6 +40,21 @@ export function createTransactionReversalHandler() {
     try {
       const originalTransactionId = uuidParamSchema.parse(req.params.id);
       const parsed = reverseTransactionSchema.parse(req.body);
+
+      const rawReauthToken = req.header("x-reauth-token");
+      if (req.user!.mfaEnabled || rawReauthToken) {
+        if (!rawReauthToken) {
+          throw new AppError(403, "REAUTH_REQUIRED", "Sensitive-action reauthentication required for reversal");
+        }
+        const ok = await verifyAndConsumeSensitiveToken({
+          userId: req.user!.userId,
+          rawToken: rawReauthToken,
+          allowedPurposes: ["sensitive_action", "transaction_confirm"],
+        });
+        if (!ok) {
+          throw new AppError(403, "REAUTH_INVALID", "Invalid, expired, or already used reauthentication token");
+        }
+      }
 
       const result = await executeReversal({
         actorUserId: req.user!.userId,

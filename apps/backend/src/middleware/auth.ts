@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
 import { env } from "../config/env.js";
@@ -7,6 +8,7 @@ import { parseCookies } from "../utils/cookies.js";
 import { AppError } from "../utils/errors.js";
 
 export const SESSION_COOKIE_NAME = "fincore_session";
+export const REFRESH_COOKIE_NAME = "fincore_refresh";
 export const CSRF_COOKIE_NAME = "fincore_csrf";
 
 export const STAFF_ROLES: readonly UserRole[] = [
@@ -21,6 +23,8 @@ export interface AuthenticatedUser {
   email: string;
   role: UserRole;
   fullName: string;
+  sessionId?: string;
+  mfaEnabled?: boolean;
 }
 
 declare module "express-serve-static-core" {
@@ -33,6 +37,7 @@ interface SessionTokenPayload {
   sub: string;
   email: string;
   role: UserRole;
+  sid?: string;
 }
 
 export function getJwtAccessSecret(): string {
@@ -50,6 +55,35 @@ export function signSessionToken(payload: SessionTokenPayload): string {
     issuer: "fincore-api",
     audience: "fincore-client",
   });
+}
+
+export function hashSecretToken(rawToken: string): string {
+  return crypto.createHash("sha256").update(rawToken).digest("hex");
+}
+
+export async function verifyAndConsumeSensitiveToken(params: {
+  userId: string;
+  rawToken: string;
+  allowedPurposes: readonly ("sensitive_action" | "transaction_confirm" | "mfa_login")[];
+}): Promise<boolean> {
+  const pool = getDatabasePool();
+  if (!pool) {
+    throw new AppError(503, "DATABASE_UNAVAILABLE", "Database is not configured");
+  }
+  const tokenHash = hashSecretToken(params.rawToken.trim());
+  const updateRes = await pool.query<{ id: string }>(
+    `UPDATE fincore.mfa_challenges
+     SET consumed_at = NOW()
+     WHERE user_id = $1
+       AND action_token_hash = $2
+       AND purpose = ANY($3::text[])
+       AND verified_at IS NOT NULL
+       AND consumed_at IS NULL
+       AND expires_at > NOW()
+     RETURNING id`,
+    [params.userId, tokenHash, params.allowedPurposes]
+  );
+  return Boolean(updateRes.rows[0]);
 }
 
 export async function requireAuth(req: Request, _res: Response, next: NextFunction): Promise<void> {
@@ -81,9 +115,11 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
       email: string;
       role: UserRole;
       is_active: boolean;
+      mfa_enabled: boolean;
       full_name: string;
     }>(
-      `SELECT u.id, u.email, u.role, u.is_active, COALESCE(cp.full_name, u.email) AS full_name
+      `SELECT u.id, u.email, u.role, u.is_active, u.mfa_enabled,
+              COALESCE(cp.full_name, u.email) AS full_name
        FROM fincore.users u
        LEFT JOIN fincore.customer_profiles cp ON cp.user_id = u.id
        WHERE u.id = $1`,
@@ -95,11 +131,26 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
       throw new AppError(401, "UNAUTHORIZED", "Session user is invalid or inactive");
     }
 
+    if (decoded.sid) {
+      const sessRes = await pool.query<{ revoked_at: string | null; expires_at: string }>(
+        `SELECT revoked_at, expires_at
+         FROM fincore.refresh_sessions
+         WHERE id = $1 AND user_id = $2`,
+        [decoded.sid, user.id]
+      );
+      const sess = sessRes.rows[0];
+      if (!sess || sess.revoked_at !== null || new Date(sess.expires_at).getTime() <= Date.now()) {
+        throw new AppError(401, "SESSION_REVOKED", "Session has been revoked or expired");
+      }
+    }
+
     req.user = {
       userId: user.id,
       email: user.email,
       role: user.role,
       fullName: user.full_name,
+      sessionId: decoded.sid,
+      mfaEnabled: user.mfa_enabled,
     };
 
     next();

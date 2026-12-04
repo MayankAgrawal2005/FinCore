@@ -8,6 +8,7 @@ import {
   CreditCard,
   FileSpreadsheet,
   History,
+  KeyRound,
   LayoutDashboard,
   ShieldAlert,
   Users,
@@ -25,6 +26,7 @@ const customerNavItems: NavItem[] = [
   { href: "/customer/statements", label: "Statements", icon: <FileSpreadsheet className="h-4 w-4" /> },
   { href: "/customer/payment-intents", label: "Top-Up Intents", icon: <CreditCard className="h-4 w-4" /> },
   { href: "/customer/disputes", label: "Disputes", icon: <ShieldAlert className="h-4 w-4" /> },
+  { href: "/customer/security", label: "Security & Sessions", icon: <KeyRound className="h-4 w-4" /> },
 ];
 
 export default function CustomerLayout({ children }: { children: React.ReactNode }) {
