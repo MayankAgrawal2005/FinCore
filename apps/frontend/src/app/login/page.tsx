@@ -6,9 +6,8 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, ShieldCheck } from "lucide-react";
+import { AlertCircle, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { z } from "zod";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -45,6 +44,7 @@ export default function LoginPage() {
     simulatedOtpPreview?: string;
   } | null>(null);
   const [otpCode, setOtpCode] = React.useState("");
+  const [showPassword, setShowPassword] = React.useState(false);
 
   const {
     register,
@@ -101,7 +101,6 @@ export default function LoginPage() {
           </div>
           <span className="text-xl font-bold tracking-tight">FinCore</span>
         </Link>
-        <Badge variant="warning">Simulated Finance Platform — No Real Money</Badge>
       </div>
 
       <Card className="w-full max-w-md border-slate-200">
@@ -201,14 +200,25 @@ export default function LoginPage() {
 
             <div className="space-y-1.5">
               <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                placeholder="Enter your password"
-                aria-invalid={Boolean(errors.password)}
-                {...register("password")}
-              />
+              <div className="relative">
+                <Input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  placeholder="Enter your password"
+                  className="pr-10"
+                  aria-invalid={Boolean(errors.password)}
+                  {...register("password")}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 transition hover:text-[#0f2942] focus:outline-none"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
               {errors.password && <p className="text-xs text-rose-600">{errors.password.message}</p>}
             </div>
 
@@ -218,19 +228,10 @@ export default function LoginPage() {
           </form>
           )}
 
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
-            <p className="font-medium text-slate-800">Local Seeded Demo Accounts (Synthetic)</p>
-            <ul className="mt-1.5 space-y-1">
-              <li>Customer 1: <code>aarav.customer@fincore.demo</code> (Wallet <code>FCW-100001</code>)</li>
-              <li>Customer 2: <code>priya.customer@fincore.demo</code> (Wallet <code>FCW-100002</code>)</li>
-              <li>Operations Analyst: <code>ops.analyst@fincore.demo</code></li>
-            </ul>
-          </div>
-
           <p className="text-center text-sm text-slate-600">
             New customer?{" "}
             <Link href="/register" className="font-medium text-[#0f2942] hover:underline">
-              Create a simulated account
+              Create a customer account
             </Link>
           </p>
         </CardContent>

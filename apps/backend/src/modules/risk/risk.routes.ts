@@ -32,7 +32,7 @@ export function createRiskRouter(): Router {
   const router = Router();
   router.use(
     requireAuth,
-    requireRoles("operations_analyst", "finance_admin", "platform_admin"),
+    requireRoles("operations_analyst", "finance_admin"),
     requireCsrf
   );
 

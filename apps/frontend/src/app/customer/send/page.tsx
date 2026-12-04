@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, ArrowLeft, CheckCircle2, Send } from "lucide-react";
+import { AlertCircle, ArrowLeft, CheckCircle2, Lock, Send } from "lucide-react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -67,6 +67,9 @@ export default function SendMoneyPage() {
   const walletQuery = useQuery({
     queryKey: ["wallet"],
     queryFn: () => apiRequest<{ wallet: WalletSummary }>("/api/v1/wallets/me").then((r) => r.wallet),
+    refetchOnWindowFocus: true,
+    refetchInterval: 10_000,
+    refetchIntervalInBackground: false,
   });
 
   const beneficiariesQuery = useQuery({
@@ -80,6 +83,7 @@ export default function SendMoneyPage() {
   const {
     register,
     handleSubmit,
+    watch,
     reset,
     formState: { errors },
   } = useForm<SendFormValues>({
@@ -90,6 +94,26 @@ export default function SendMoneyPage() {
       description: "",
     },
   });
+
+  const wallet = walletQuery.data;
+  const totalBig = wallet ? BigInt(wallet.balancePaise) : 0n;
+  const heldBig = wallet ? BigInt(wallet.heldBalancePaise ?? "0") : 0n;
+  const availableBig = wallet
+    ? BigInt(wallet.availableBalancePaise ?? (totalBig - heldBig).toString())
+    : 0n;
+
+  const watchedAmount = watch("amountInr");
+  const requestedPaiseStr = parseRupeesToPaise(watchedAmount || "");
+  const requestedBig = requestedPaiseStr ? BigInt(requestedPaiseStr) : 0n;
+  const exceedsAvailable = Boolean(wallet && requestedPaiseStr && requestedBig > availableBig);
+
+  const insufficientBalanceHint = React.useMemo(() => {
+    if (!wallet || !exceedsAvailable) return null;
+    if (heldBig > 0n) {
+      return `Your total balance is ${formatInrFromPaise(totalBig)}, but ${formatInrFromPaise(heldBig)} is temporarily on hold. Your available balance is ${formatInrFromPaise(availableBig)}.`;
+    }
+    return `Requested transfer exceeds your available balance of ${formatInrFromPaise(availableBig)}.`;
+  }, [wallet, exceedsAvailable, heldBig, totalBig, availableBig]);
 
   const transferMutation = useMutation({
     mutationFn: (payload: PendingReview) =>
@@ -108,6 +132,12 @@ export default function SendMoneyPage() {
       reset();
       void queryClient.invalidateQueries({ queryKey: ["wallet"] });
       void queryClient.invalidateQueries({ queryKey: ["transactions"] });
+      void queryClient.invalidateQueries({ queryKey: ["customer-holds"] });
+    },
+    onError: () => {
+      // Refresh authoritative balances immediately in case a concurrent hold or transfer changed available funds
+      void queryClient.invalidateQueries({ queryKey: ["wallet"] });
+      void queryClient.invalidateQueries({ queryKey: ["customer-holds"] });
     },
   });
 
@@ -115,6 +145,9 @@ export default function SendMoneyPage() {
     const amountPaise = parseRupeesToPaise(values.amountInr);
     const beneficiary = beneficiariesQuery.data?.find((b) => b.id === values.beneficiaryId);
     if (!amountPaise || !beneficiary) {
+      return;
+    }
+    if (wallet && BigInt(amountPaise) > availableBig) {
       return;
     }
     transferMutation.reset();
@@ -126,6 +159,10 @@ export default function SendMoneyPage() {
       idempotencyKey: generateIdempotencyKey(),
     });
   }
+
+  const reviewExceedsCurrentAvailable = Boolean(
+    review && wallet && BigInt(review.amountPaise) > availableBig
+  );
 
   return (
     <div className="space-y-6">
@@ -144,7 +181,7 @@ export default function SendMoneyPage() {
             </CardTitle>
             <CardDescription>
               {completedTx
-                ? "Your simulated transfer has been recorded in the double-entry ledger."
+                ? "Your simulated transfer has been recorded in the ledger."
                 : review
                   ? "Verify recipient and simulated INR amount before submitting."
                   : "Select a saved beneficiary and enter the simulated INR amount."}
@@ -187,17 +224,26 @@ export default function SendMoneyPage() {
 
             {!completedTx && review && (
               <div className="space-y-4">
-                {transferMutation.isError && (
+                {(transferMutation.isError || reviewExceedsCurrentAvailable) && (
                   <div
                     role="alert"
                     className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"
                   >
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                    <span>
-                      {transferMutation.error instanceof ApiError
-                        ? transferMutation.error.message
-                        : "Transfer failed. Please check your balance and try again."}
-                    </span>
+                    <div className="space-y-1">
+                      <p>
+                        {transferMutation.error instanceof ApiError
+                          ? transferMutation.error.message
+                          : reviewExceedsCurrentAvailable && heldBig > 0n
+                            ? `Your total balance is ${formatInrFromPaise(totalBig)}, but ${formatInrFromPaise(heldBig)} is temporarily on hold. Your available balance is ${formatInrFromPaise(availableBig)}.`
+                            : "Insufficient available balance for this transfer."}
+                      </p>
+                      {wallet && (
+                        <p className="text-xs text-rose-700">
+                          Updated available balance: <strong>{formatInrFromPaise(availableBig)}</strong>
+                        </p>
+                      )}
+                    </div>
                   </div>
                 )}
 
@@ -219,7 +265,7 @@ export default function SendMoneyPage() {
                     <dd className="text-slate-800">{review.description || "—"}</dd>
                   </div>
                   <div className="flex justify-between px-4 py-3">
-                    <dt className="text-slate-600">Idempotency Key</dt>
+                    <dt className="text-slate-600">Reference Key</dt>
                     <dd className="font-mono text-xs text-slate-500">{review.idempotencyKey}</dd>
                   </div>
                 </dl>
@@ -239,7 +285,7 @@ export default function SendMoneyPage() {
                   </Button>
                   <Button
                     type="button"
-                    disabled={transferMutation.isPending}
+                    disabled={transferMutation.isPending || reviewExceedsCurrentAvailable}
                     onClick={() => transferMutation.mutate(review)}
                   >
                     <Send className="h-4 w-4" />
@@ -292,11 +338,16 @@ export default function SendMoneyPage() {
                         id="amountInr"
                         inputMode="decimal"
                         placeholder="500.00"
-                        aria-invalid={Boolean(errors.amountInr)}
+                        aria-invalid={Boolean(errors.amountInr || exceedsAvailable)}
                         {...register("amountInr")}
                       />
                       {errors.amountInr && (
                         <p className="text-xs text-rose-600">{errors.amountInr.message}</p>
+                      )}
+                      {!errors.amountInr && insufficientBalanceHint && (
+                        <p role="alert" className="text-xs font-medium text-rose-700">
+                          {insufficientBalanceHint}
+                        </p>
                       )}
                     </div>
 
@@ -313,7 +364,11 @@ export default function SendMoneyPage() {
                       )}
                     </div>
 
-                    <Button type="submit" className="w-full sm:w-auto">
+                    <Button
+                      type="submit"
+                      className="w-full sm:w-auto"
+                      disabled={walletQuery.isLoading || !wallet || exceedsAvailable}
+                    >
                       Review Transfer
                     </Button>
                   </form>
@@ -326,18 +381,36 @@ export default function SendMoneyPage() {
         <Card className="h-fit border-slate-200">
           <CardHeader>
             <CardTitle className="text-base text-[#0f2942]">Available Balance</CardTitle>
-            <CardDescription>Real-time simulated INR balance</CardDescription>
+            <CardDescription>Maximum spendable amount for transfers</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-2">
+          <CardContent className="space-y-3">
             <p className="text-2xl font-bold text-[#0f2942]">
-              {walletQuery.isLoading
-                ? "Loading..."
-                : walletQuery.data
-                  ? formatInrFromPaise(walletQuery.data.balancePaise)
-                  : "—"}
+              {walletQuery.isLoading ? "Loading..." : wallet ? formatInrFromPaise(availableBig) : "—"}
             </p>
+            {wallet && (
+              <div className="space-y-1.5 border-t border-slate-100 pt-2.5 text-xs">
+                <div className="flex justify-between text-slate-600">
+                  <span>Total Wallet Balance</span>
+                  <span className="font-medium text-slate-900">{formatInrFromPaise(totalBig)}</span>
+                </div>
+                <div className="flex justify-between text-amber-800">
+                  <span className="flex items-center gap-1">
+                    <Lock className="h-3 w-3" /> Held / Reserved
+                  </span>
+                  <span className="font-medium">{formatInrFromPaise(heldBig)}</span>
+                </div>
+              </div>
+            )}
+            {wallet && heldBig > 0n && (
+              <p className="rounded-md border border-amber-200 bg-amber-50 p-2 text-[11px] text-amber-900">
+                Held funds are temporarily unavailable.{" "}
+                <Link href="/customer/wallet" className="font-semibold underline">
+                  View holds
+                </Link>
+              </p>
+            )}
             <p className="text-xs text-slate-500">
-              Wallet Code: <code>{walletQuery.data?.walletCode ?? "—"}</code>
+              Wallet Code: <code>{wallet?.walletCode ?? "—"}</code>
             </p>
           </CardContent>
         </Card>

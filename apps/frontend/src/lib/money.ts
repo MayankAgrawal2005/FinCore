@@ -42,3 +42,22 @@ export function parseRupeesToPaise(input: string): string | null {
   }
   return combined.toString();
 }
+
+/**
+ * Converts a fee percentage string (e.g. "1.5" -> "150", "0.5" -> "50") into integer basis points.
+ * Rejects fractional basis points (>2 decimal places) or values outside 0%..50%.
+ */
+export function parsePercentageToBps(input: string): string | null {
+  const trimmed = input.trim();
+  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(trimmed);
+  if (!match) {
+    return null;
+  }
+  const wholePct = BigInt(match[1]);
+  const fracBps = BigInt((match[2] ?? "").padEnd(2, "0"));
+  const bps = wholePct * BigInt(100) + fracBps;
+  if (bps < BigInt(0) || bps > BigInt(5000)) {
+    return null;
+  }
+  return bps.toString();
+}

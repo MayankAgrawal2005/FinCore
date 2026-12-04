@@ -1,13 +1,13 @@
 "use client";
 
+import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, ShieldCheck } from "lucide-react";
+import { AlertCircle, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { z } from "zod";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -32,6 +32,7 @@ interface RegisterResponse {
 export default function RegisterPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const [showPassword, setShowPassword] = React.useState(false);
 
   const {
     register,
@@ -68,14 +69,13 @@ export default function RegisterPage() {
           </div>
           <span className="text-xl font-bold tracking-tight">FinCore</span>
         </Link>
-        <Badge variant="warning">Simulated Finance Platform — No Real Money</Badge>
       </div>
 
       <Card className="w-full max-w-md border-slate-200">
         <CardHeader>
-          <CardTitle className="text-xl text-[#0f2942]">Create Simulated Customer Account</CardTitle>
+          <CardTitle className="text-xl text-[#0f2942]">Create Customer Account</CardTitle>
           <CardDescription>
-            Opens a simulated INR customer profile and zero-balance wallet.
+            Opens an INR customer profile and zero-balance ledger wallet.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
@@ -125,14 +125,25 @@ export default function RegisterPage() {
 
             <div className="space-y-1.5">
               <Label htmlFor="password">Password (min 8 characters)</Label>
-              <Input
-                id="password"
-                type="password"
-                autoComplete="new-password"
-                placeholder="At least 8 characters"
-                aria-invalid={Boolean(errors.password)}
-                {...register("password")}
-              />
+              <div className="relative">
+                <Input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  placeholder="At least 8 characters"
+                  className="pr-10"
+                  aria-invalid={Boolean(errors.password)}
+                  {...register("password")}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 transition hover:text-[#0f2942] focus:outline-none"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
               {errors.password && <p className="text-xs text-rose-600">{errors.password.message}</p>}
             </div>
 

@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { getDatabasePool } from "../../database/pool.js";
-import { requireAuth, STAFF_ROLES } from "../../middleware/auth.js";
+import { requireAuth, requireRoles } from "../../middleware/auth.js";
 import { AppError } from "../../utils/errors.js";
 
 const statementQuerySchema = z.object({
@@ -218,12 +218,13 @@ async function buildStatementForUser(params: {
 
 export function createStatementsRouter(): Router {
   const router = Router();
-  router.use(requireAuth);
+  router.use(requireAuth, requireRoles("customer", "operations_analyst", "finance_admin"));
 
   router.get("/", async (req, res, next) => {
     try {
       const query = statementQuerySchema.parse(req.query);
-      const isStaff = STAFF_ROLES.includes(req.user!.role);
+      const isStaff =
+        req.user!.role === "operations_analyst" || req.user!.role === "finance_admin";
 
       const statement = await buildStatementForUser({
         userId: req.user!.userId,
@@ -267,7 +268,8 @@ export function createStatementsRouter(): Router {
   router.get("/export", async (req, res, next) => {
     try {
       const query = statementQuerySchema.parse(req.query);
-      const isStaff = STAFF_ROLES.includes(req.user!.role);
+      const isStaff =
+        req.user!.role === "operations_analyst" || req.user!.role === "finance_admin";
 
       const statement = await buildStatementForUser({
         userId: req.user!.userId,

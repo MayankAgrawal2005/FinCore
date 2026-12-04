@@ -1,62 +1,37 @@
-import { render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
 import { Providers } from "@/components/providers";
 import HomePage from "@/app/page";
 
 describe("HomePage", () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it("renders simulated platform notice and displays dependency statuses", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      new Response(
-        JSON.stringify({
-          status: "ready",
-          service: "fincore-backend",
-          environment: "development",
-          timestamp: "2026-12-03T17:00:00.000Z",
-          dependencies: {
-            postgres: { status: "ok", latencyMs: 5 },
-            redis: { status: "ok", latencyMs: 2 },
-            analytics: { status: "ok", latencyMs: 4 },
-          },
-        }),
-        {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        }
-      )
-    );
-
+  it("renders navbar, overview preview, features section, how-it-works steps, and footer", () => {
     render(
       <Providers>
         <HomePage />
       </Providers>
     );
 
-    expect(screen.getByRole("heading", { name: "FinCore" })).toBeInTheDocument();
-    expect(screen.getByText(/Simulated Platform — Educational Use Only/i)).toBeInTheDocument();
-
-    await waitFor(() => {
-      expect(screen.getAllByText("Connected")).toHaveLength(4);
-    });
+    expect(screen.getByRole("navigation", { name: /Primary Navigation/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Manage Wallets\./i })).toBeInTheDocument();
+    expect(screen.getByText("Platform Overview")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Everything your finance workflow needs/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /How FinCore works/i })).toBeInTheDocument();
+    expect(screen.getByText("INR Wallets & Transfers")).toBeInTheDocument();
+    expect(screen.getByText("Razorpay Test Top-Ups")).toBeInTheDocument();
+    expect(screen.queryByText(/No Real Money|Educational Use Only|rights reserved/i)).not.toBeInTheDocument();
   });
 
-  it("shows unreachable alert when backend cannot be reached", async () => {
-    vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Connection refused"));
-
+  it("provides direct navigation links to authentication, system status, and portals", () => {
     render(
       <Providers>
         <HomePage />
       </Providers>
     );
 
-    await waitFor(
-      () => {
-        expect(screen.getByRole("alert")).toHaveTextContent(/Unable to reach Express backend/i);
-      },
-      { timeout: 3000 }
-    );
+    expect(screen.getAllByRole("link", { name: /Sign In/i })[0]).toHaveAttribute("href", "/login");
+    expect(screen.getAllByRole("link", { name: /Get Started/i })[0]).toHaveAttribute("href", "/register");
+    expect(screen.getByRole("link", { name: /Open Customer Dashboard/i })).toHaveAttribute("href", "/customer");
+    expect(screen.getByRole("link", { name: /Open Operations Console/i })).toHaveAttribute("href", "/operations");
+    expect(screen.getAllByRole("link", { name: /System Status/i })[0]).toHaveAttribute("href", "/status");
   });
 });

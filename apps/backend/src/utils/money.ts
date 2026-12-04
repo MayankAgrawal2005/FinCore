@@ -27,3 +27,19 @@ export function parsePositivePaise(value: string | number): bigint {
   }
   return parsed;
 }
+
+export function formatInrFromPaise(paiseInput: bigint | string): string {
+  const raw = typeof paiseInput === "bigint" ? paiseInput : BigInt(paiseInput || "0");
+  const isNegative = raw < 0n;
+  const abs = isNegative ? -raw : raw;
+  const rupees = abs / 100n;
+  const paise = abs % 100n;
+  const digits = rupees.toString();
+  let grouped = digits;
+  if (digits.length > 3) {
+    const lastThree = digits.slice(-3);
+    const rest = digits.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ",");
+    grouped = `${rest},${lastThree}`;
+  }
+  return `${isNegative ? "-" : ""}INR ${grouped}.${paise.toString().padStart(2, "0")}`;
+}

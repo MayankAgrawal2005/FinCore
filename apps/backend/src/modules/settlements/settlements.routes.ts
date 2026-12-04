@@ -31,7 +31,7 @@ export function createSettlementsRouter(): Router {
   const router = Router();
   router.use(requireAuth, requireCsrf);
 
-  router.post("/", requireRoles("finance_admin", "platform_admin"), async (req, res, next) => {
+  router.post("/", requireRoles("finance_admin"), async (req, res, next) => {
     try {
       const parsed = createSettlementSchema.parse(req.body);
       const result = await createSettlement({
@@ -54,7 +54,7 @@ export function createSettlementsRouter(): Router {
 
   router.post(
     "/:id/transition",
-    requireRoles("finance_admin", "platform_admin"),
+    requireRoles("finance_admin"),
     async (req, res, next) => {
       try {
         const settlementId = uuidParamSchema.parse(req.params.id);
@@ -80,7 +80,7 @@ export function createSettlementsRouter(): Router {
 
   router.get(
     "/",
-    requireRoles("operations_analyst", "finance_admin", "platform_admin"),
+    requireRoles("operations_analyst", "finance_admin"),
     async (req, res, next) => {
       try {
         const query = listSettlementsQuerySchema.parse(req.query);
@@ -166,7 +166,7 @@ export function createSettlementsRouter(): Router {
 
   router.get(
     "/:id",
-    requireRoles("operations_analyst", "finance_admin", "platform_admin"),
+    requireRoles("operations_analyst", "finance_admin"),
     async (req, res, next) => {
       try {
         const id = uuidParamSchema.parse(req.params.id);

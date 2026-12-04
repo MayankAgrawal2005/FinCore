@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, CheckCircle2, Eye, RotateCcw, Search, Undo2, X } from "lucide-react";
+import { RoleAccessDenied } from "@/components/role-access-denied";
 import { TransactionStatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/use-auth";
 import { ApiError, apiRequest } from "@/lib/api";
 import { formatInrFromPaise, parseRupeesToPaise } from "@/lib/money";
+import { getPermissions, getRoleConfig } from "@/lib/rbac";
 
 interface OpsTransaction {
   id: string;
@@ -55,7 +57,9 @@ function generateKey(prefix: string): string {
 
 export default function OperationsTransactionsPage() {
   const { data: user } = useAuth();
-  const isFinanceAdmin = user?.role === "finance_admin";
+  const perms = getPermissions(user?.role);
+  const roleConfig = getRoleConfig(user?.role);
+  const isFinanceAdmin = perms.canRefundOrReverse;
   const queryClient = useQueryClient();
 
   const [search, setSearch] = React.useState("");
@@ -81,6 +85,7 @@ export default function OperationsTransactionsPage() {
 
   const txQuery = useQuery({
     queryKey: ["ops-transactions", search, status, page],
+    enabled: Boolean(user && perms.canViewTransactions),
     queryFn: () => apiRequest<OpsTransactionsResponse>(`/api/v1/operations/transactions?${params.toString()}`),
   });
 
@@ -202,13 +207,26 @@ export default function OperationsTransactionsPage() {
     });
   }
 
+  if (user && !perms.canViewTransactions) {
+    return (
+      <RoleAccessDenied
+        roleLabel={roleConfig.displayName}
+        message="Transaction Monitoring and customer payment records are outside the Platform Administrator boundary."
+      />
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-[#0f2942]">Transaction Monitoring</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-[#0f2942]">
+          {user?.role === "support_agent" ? "Transaction Lookup" : "Transaction Monitoring"}
+        </h1>
         <p className="text-sm text-slate-600">
           Inspect platform simulated transactions with data-minimized sender and receiver summaries.
-          {isFinanceAdmin ? " Finance Admin adjustment controls (refunds & reversals) are enabled." : ""}
+          {isFinanceAdmin
+            ? " Finance Admin adjustment controls (refunds & reversals) are enabled."
+            : " Read-only lookup and monitoring view."}
         </p>
       </div>
 

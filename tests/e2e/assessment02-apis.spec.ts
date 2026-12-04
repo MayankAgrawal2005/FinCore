@@ -20,7 +20,7 @@ test.describe("Assessment 02 Customer & Finance Admin Flows E2E", () => {
     test.setTimeout(90_000);
     await page.goto("/login");
     await page.getByLabel("Email Address").fill("aarav.customer@fincore.demo");
-    await page.getByLabel("Password").fill(DEMO_PASSWORD);
+    await page.getByLabel("Password", { exact: true }).fill(DEMO_PASSWORD);
     await page.getByRole("button", { name: "Sign In" }).click();
     await page.waitForURL("**/customer");
 
@@ -38,7 +38,9 @@ test.describe("Assessment 02 Customer & Finance Admin Flows E2E", () => {
     // 2. Customer Top-Up Intents (Provider integration pending notice + create + cancel)
     await page.getByRole("link", { name: "Top-Up Intents" }).click();
     await page.waitForURL("**/customer/payment-intents");
-    await expect(page.getByText("Provider Integration Pending (Assessment 08)")).toBeVisible();
+    await expect(
+      page.getByText(/(Sandbox Payment Configuration Pending|Razorpay Test Mode Active)/i)
+    ).toBeVisible();
 
     await page.getByLabel("Amount (Simulated INR)").fill("750.00");
     await page.getByRole("button", { name: "Create Payment Intent" }).click();
@@ -59,7 +61,7 @@ test.describe("Assessment 02 Customer & Finance Admin Flows E2E", () => {
     // Seed a fresh customer transfer first via Aarav so Meera Finance has a guaranteed refundable transfer
     await page.goto("/login");
     await page.getByLabel("Email Address").fill("aarav.customer@fincore.demo");
-    await page.getByLabel("Password").fill(DEMO_PASSWORD);
+    await page.getByLabel("Password", { exact: true }).fill(DEMO_PASSWORD);
     await page.getByRole("button", { name: "Sign In" }).click();
     await page.waitForURL("**/customer");
 
@@ -79,11 +81,11 @@ test.describe("Assessment 02 Customer & Finance Admin Flows E2E", () => {
 
     // Sign in as Finance Admin Vikram Kulkarni
     await page.getByLabel("Email Address").fill("finance.admin@fincore.demo");
-    await page.getByLabel("Password").fill(DEMO_PASSWORD);
+    await page.getByLabel("Password", { exact: true }).fill(DEMO_PASSWORD);
     await page.getByRole("button", { name: "Sign In" }).click();
     await page.waitForURL("**/operations");
 
-    await page.getByRole("link", { name: "Transaction Monitoring" }).click();
+    await page.getByRole("link", { name: "Transactions & Ledger" }).click();
     await page.waitForURL("**/operations/transactions");
 
     const refundButtons = page.getByRole("button", { name: "Refund" });

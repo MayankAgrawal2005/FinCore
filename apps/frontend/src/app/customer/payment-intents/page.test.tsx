@@ -82,7 +82,7 @@ describe("CustomerPaymentIntentsPage", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("Provider Integration Pending (Assessment 08)")).toBeInTheDocument();
+      expect(screen.getByText("Sandbox Payment Configuration Pending")).toBeInTheDocument();
       expect(screen.getByText("PI-DEMO-0001")).toBeInTheDocument();
     });
 

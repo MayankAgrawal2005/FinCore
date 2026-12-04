@@ -80,7 +80,7 @@ export function createRefundsRouter(): Router {
     }
   });
 
-  router.get("/", async (req, res, next) => {
+  router.get("/", requireRoles("customer", "operations_analyst", "finance_admin"), async (req, res, next) => {
     try {
       const query = listRefundsQuerySchema.parse(req.query);
       const pool = getDatabasePool();
@@ -176,7 +176,7 @@ export function createRefundsRouter(): Router {
     }
   });
 
-  router.get("/:id", async (req, res, next) => {
+  router.get("/:id", requireRoles("customer", "operations_analyst", "finance_admin"), async (req, res, next) => {
     try {
       const id = uuidParamSchema.parse(req.params.id);
       const pool = getDatabasePool();

@@ -197,7 +197,8 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 - Frontend landing / login / register: `http://localhost:3000`, `/login`, `/register`, `/status`
 - Customer portal: `/customer`, `/customer/wallet`, `/customer/beneficiaries`, `/customer/send`, `/customer/transactions`, `/customer/statements`, `/customer/payment-intents`, `/customer/disputes`, `/customer/security`
-- Operations portal (staff roles): `/operations`, `/operations/transactions` (with `finance_admin` refund/reversal controls), `/operations/adjustments`, `/operations/disputes`, `/operations/reports`, `/operations/risk-alerts`, `/operations/admin`
+- Operations portal (role-tailored staff consoles): `/operations`, `/operations/customers` (Support/Analyst/Finance), `/operations/transactions` (`finance_admin` refund/reversal actions), `/operations/adjustments` (`finance_admin`), `/operations/finance` (Holds, Settlements, Customer Balances & Reconciliation), `/operations/disputes` (`support_agent` mutations; Analyst/Finance read-only), `/operations/reports` (charts & Python ledger verification), `/operations/risk-alerts` (Analyst/Finance), `/operations/admin` (`platform_admin`), `/operations/audit` (`platform_admin`)
+- Webhook-only local proxy (for Razorpay Quick Tunnel testing): `node scripts/razorpay-webhook-proxy.mjs` (forwards only `POST /api/v1/webhooks/razorpay` on `127.0.0.1:5055` -> `5000`)
 - Backend liveness: `http://localhost:5000/health`
 - Backend readiness (PostgreSQL, Redis, Analytics): `http://localhost:5000/ready`
 - Backend API v1 metadata: `http://localhost:5000/api/v1` (auth/MFA/sessions, admin, accounts, wallets, beneficiaries, transfers, payment intents + Razorpay Test Checkout verification, holds, settlements, refunds, reversals, disputes, statements, reconciliation, calculations, risk alerts, raw-body webhooks at `/api/v1/webhooks/razorpay`)

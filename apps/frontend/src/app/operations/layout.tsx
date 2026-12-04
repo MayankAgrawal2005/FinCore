@@ -3,19 +3,48 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Activity, AlertTriangle, BarChart3, LayoutDashboard, RotateCcw, ShieldAlert, UserCog } from "lucide-react";
+import {
+  Activity,
+  AlertTriangle,
+  BarChart3,
+  Landmark,
+  LayoutDashboard,
+  RotateCcw,
+  ShieldAlert,
+  ShieldCheck,
+  UserCog,
+  Users,
+} from "lucide-react";
 import { AppShell, type NavItem } from "@/components/app-shell";
 import { isStaffRole, useAuth } from "@/hooks/use-auth";
+import { getRoleConfig } from "@/lib/rbac";
 
-const opsNavItems: NavItem[] = [
-  { href: "/operations", label: "Operations Overview", icon: <LayoutDashboard className="h-4 w-4" /> },
-  { href: "/operations/transactions", label: "Transaction Monitoring", icon: <Activity className="h-4 w-4" /> },
-  { href: "/operations/adjustments", label: "Refunds & Reversals", icon: <RotateCcw className="h-4 w-4" /> },
-  { href: "/operations/risk-alerts", label: "Risk Alerts", icon: <AlertTriangle className="h-4 w-4" /> },
-  { href: "/operations/disputes", label: "Dispute Management", icon: <ShieldAlert className="h-4 w-4" /> },
-  { href: "/operations/reports", label: "Financial Reports", icon: <BarChart3 className="h-4 w-4" /> },
-  { href: "/operations/admin", label: "Admin & Audit", icon: <UserCog className="h-4 w-4" /> },
-];
+function navIconForHref(href: string): React.ReactNode {
+  switch (href) {
+    case "/operations":
+      return <LayoutDashboard className="h-4 w-4" />;
+    case "/operations/transactions":
+      return <Activity className="h-4 w-4" />;
+    case "/operations/adjustments":
+      return <RotateCcw className="h-4 w-4" />;
+    case "/operations/risk-alerts":
+      return <AlertTriangle className="h-4 w-4" />;
+    case "/operations/disputes":
+      return <ShieldAlert className="h-4 w-4" />;
+    case "/operations/reports":
+      return <BarChart3 className="h-4 w-4" />;
+    case "/operations/finance":
+      return <Landmark className="h-4 w-4" />;
+    case "/operations/customers":
+      return <Users className="h-4 w-4" />;
+    case "/operations/admin":
+      return <UserCog className="h-4 w-4" />;
+    case "/operations/audit":
+      return <ShieldCheck className="h-4 w-4" />;
+    default:
+      return <LayoutDashboard className="h-4 w-4" />;
+  }
+}
 
 export default function OperationsLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -41,7 +70,7 @@ export default function OperationsLayout({ children }: { children: React.ReactNo
         <div role="alert" className="max-w-md rounded-xl border border-rose-200 bg-white p-6 shadow-sm">
           <h1 className="text-lg font-semibold text-rose-700">Access Restricted</h1>
           <p className="mt-2 text-sm text-slate-600">
-            The Operations Console is restricted to authorized FinCore staff roles.
+            The Staff Console is restricted to authorized FinCore staff roles.
           </p>
           <Link
             href="/customer"
@@ -54,12 +83,19 @@ export default function OperationsLayout({ children }: { children: React.ReactNo
     );
   }
 
+  const roleConfig = getRoleConfig(user.role);
+  const navItems: NavItem[] = roleConfig.navItems.map((item) => ({
+    href: item.href,
+    label: item.label,
+    icon: navIconForHref(item.href),
+  }));
+
   return (
     <AppShell
-      portalTitle="Operations Console"
-      portalSubtitle="Simulated Monitoring, Disputes & Reports"
+      portalTitle={roleConfig.consoleTitle}
+      portalSubtitle={roleConfig.subtitle}
       user={user}
-      navItems={opsNavItems}
+      navItems={navItems}
     >
       {children}
     </AppShell>

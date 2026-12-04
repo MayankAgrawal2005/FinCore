@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { withTransaction } from "../../database/pool.js";
 import { AppError } from "../../utils/errors.js";
-import { parsePositivePaise } from "../../utils/money.js";
+import { formatInrFromPaise, parsePositivePaise } from "../../utils/money.js";
 
 export interface ExecuteTransferInput {
   userId: string;
@@ -184,14 +184,19 @@ export async function executeTransfer(input: ExecuteTransferInput): Promise<Tran
       throw new AppError(500, "ACCOUNT_STATE_ERROR", "Sender ledger account missing");
     }
 
-    const availableBalance =
-      BigInt(senderAccount.balance_paise) - BigInt(senderAccount.held_balance_paise);
+    const totalBalance = BigInt(senderAccount.balance_paise);
+    const heldBalance = BigInt(senderAccount.held_balance_paise);
+    const availableBalance = totalBalance - heldBalance;
     if (availableBalance < amount) {
-      throw new AppError(
-        400,
-        "INSUFFICIENT_FUNDS",
-        "Insufficient available simulated wallet balance for this transfer"
-      );
+      const message =
+        heldBalance > 0n
+          ? `Your total balance is ${formatInrFromPaise(totalBalance)}, but ${formatInrFromPaise(heldBalance)} is temporarily on hold. Your available balance is ${formatInrFromPaise(availableBalance)}.`
+          : `Insufficient available balance. Your available balance is ${formatInrFromPaise(availableBalance)}.`;
+      throw new AppError(400, "INSUFFICIENT_FUNDS", message, {
+        totalBalancePaise: senderAccount.balance_paise,
+        heldBalancePaise: senderAccount.held_balance_paise,
+        availableBalancePaise: availableBalance.toString(),
+      });
     }
 
     const reference = `TXN-${Date.now()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;

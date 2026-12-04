@@ -8,7 +8,7 @@ export function createReconciliationRouter(): Router {
 
   router.get(
     "/",
-    requireRoles("operations_analyst", "finance_admin", "platform_admin"),
+    requireRoles("operations_analyst", "finance_admin"),
     async (_req, res, next) => {
       try {
         const report = await reconcileLedgerAccounts();

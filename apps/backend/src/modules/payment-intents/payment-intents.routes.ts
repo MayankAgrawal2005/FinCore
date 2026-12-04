@@ -308,7 +308,7 @@ export function createPaymentIntentsRouter(): Router {
 
   router.get(
     "/reconcile",
-    requireRoles("operations_analyst", "finance_admin", "platform_admin"),
+    requireRoles("operations_analyst", "finance_admin"),
     async (_req, res, next) => {
       try {
         const result = await reconcileProviderPayments();

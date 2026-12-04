@@ -93,8 +93,8 @@ export function createAdminRouter(): Router {
       }
 
       const updated = await withTransaction(async (client) => {
-        const prevRes = await client.query<{ id: string; role: string }>(
-          `SELECT id, role FROM fincore.users WHERE id = $1 FOR UPDATE`,
+        const prevRes = await client.query<{ id: string; role: string; is_active: boolean }>(
+          `SELECT id, role, is_active FROM fincore.users WHERE id = $1 FOR UPDATE`,
           [targetUserId]
         );
         const prev = prevRes.rows[0];
@@ -102,10 +102,26 @@ export function createAdminRouter(): Router {
           throw new AppError(404, "USER_NOT_FOUND", "Target user not found");
         }
 
+        if (prev.role === "platform_admin" && parsed.role !== "platform_admin" && prev.is_active) {
+          const adminCountRes = await client.query<{ total: string }>(
+            `SELECT COUNT(*)::text AS total FROM fincore.users WHERE role = 'platform_admin' AND is_active = TRUE`
+          );
+          if (Number(adminCountRes.rows[0]?.total ?? "0") <= 1) {
+            throw new AppError(400, "LAST_ADMIN_PROTECTED", "Cannot demote the last active platform administrator");
+          }
+        }
+
         await client.query(`UPDATE fincore.users SET role = $2, updated_at = NOW() WHERE id = $1`, [
           targetUserId,
           parsed.role,
         ]);
+
+        if (prev.role !== parsed.role) {
+          await client.query(
+            `UPDATE fincore.refresh_sessions SET revoked_at = COALESCE(revoked_at, NOW()) WHERE user_id = $1`,
+            [targetUserId]
+          );
+        }
 
         await client.query(
           `INSERT INTO fincore.audit_logs (actor_user_id, action, entity_type, entity_id, metadata, request_id)
@@ -137,13 +153,22 @@ export function createAdminRouter(): Router {
       }
 
       const updated = await withTransaction(async (client) => {
-        const prevRes = await client.query<{ id: string; is_active: boolean }>(
-          `SELECT id, is_active FROM fincore.users WHERE id = $1 FOR UPDATE`,
+        const prevRes = await client.query<{ id: string; role: string; is_active: boolean }>(
+          `SELECT id, role, is_active FROM fincore.users WHERE id = $1 FOR UPDATE`,
           [targetUserId]
         );
         const prev = prevRes.rows[0];
         if (!prev) {
           throw new AppError(404, "USER_NOT_FOUND", "Target user not found");
+        }
+
+        if (prev.role === "platform_admin" && prev.is_active && !parsed.isActive) {
+          const adminCountRes = await client.query<{ total: string }>(
+            `SELECT COUNT(*)::text AS total FROM fincore.users WHERE role = 'platform_admin' AND is_active = TRUE`
+          );
+          if (Number(adminCountRes.rows[0]?.total ?? "0") <= 1) {
+            throw new AppError(400, "LAST_ADMIN_PROTECTED", "Cannot deactivate the last active platform administrator");
+          }
         }
 
         await client.query(`UPDATE fincore.users SET is_active = $2, updated_at = NOW() WHERE id = $1`, [
@@ -256,7 +281,7 @@ export function createAdminRouter(): Router {
 
   router.get(
     "/audit-logs",
-    requireRoles("platform_admin", "finance_admin", "operations_analyst"),
+    requireRoles("platform_admin"),
     async (req, res, next) => {
       try {
         const query = listQuerySchema.parse(req.query);
