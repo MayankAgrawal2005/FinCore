@@ -107,6 +107,8 @@ async function main() {
         APP_ENV: process.env.APP_ENV || (process.env.NODE_ENV === "production" ? "production" : "development"),
         HOST: "127.0.0.1",
         PORT: analyticsPort,
+        FASTAPI_OTEL_AUTO_CONFIGURE: "false",
+        OTEL_SDK_DISABLED: "true",
       },
     }
   );
