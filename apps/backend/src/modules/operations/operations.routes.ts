@@ -159,6 +159,8 @@ export function createOperationsRouter(): Router {
         source_owner_name: string | null;
         destination_wallet_code: string;
         destination_owner_name: string;
+        refunded_paise: string;
+        is_reversed: boolean;
         created_at: string;
       }>(
         `SELECT t.id, t.reference, t.transaction_type, t.status, t.amount_paise::text, t.currency,
@@ -167,6 +169,13 @@ export function createOperationsRouter(): Router {
                 src_cp.full_name AS source_owner_name,
                 dst_w.wallet_code AS destination_wallet_code,
                 dst_cp.full_name AS destination_owner_name,
+                COALESCE((
+                  SELECT SUM(r.amount_paise) FROM fincore.refunds r
+                  WHERE r.original_transaction_id = t.id AND r.status = 'completed'
+                ), 0)::text AS refunded_paise,
+                EXISTS (
+                  SELECT 1 FROM fincore.reversals rev WHERE rev.original_transaction_id = t.id
+                ) AS is_reversed,
                 t.created_at
          FROM fincore.transactions t
          LEFT JOIN fincore.wallets src_w ON src_w.id = t.source_wallet_id
@@ -189,6 +198,8 @@ export function createOperationsRouter(): Router {
           currency: row.currency,
           description: row.description,
           failureReason: row.failure_reason,
+          refundedPaise: row.refunded_paise,
+          isReversed: row.is_reversed,
           sender: row.source_wallet_code
             ? { walletCode: row.source_wallet_code, name: row.source_owner_name ?? "Customer" }
             : { walletCode: "SYSTEM_SIMULATED_FUNDING", name: "FinCore Simulated Funding" },
