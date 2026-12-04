@@ -47,6 +47,10 @@ const envSchema = z
     JWT_REFRESH_SECRET: z.preprocess(emptyToUndefined, z.string().min(32).optional()),
     JWT_ACCESS_EXPIRES_IN: z.string().default("1h"),
     DEMO_USER_PASSWORD: z.preprocess(emptyToUndefined, z.string().min(8).optional()),
+    PAYMENT_PROVIDER: z.enum(["razorpay", "stripe", "none"]).default("razorpay"),
+    RAZORPAY_KEY_ID: z.preprocess(emptyToUndefined, z.string().optional()),
+    RAZORPAY_KEY_SECRET: z.preprocess(emptyToUndefined, z.string().optional()),
+    RAZORPAY_WEBHOOK_SECRET: z.preprocess(emptyToUndefined, z.string().optional()),
     STRIPE_SECRET_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
     STRIPE_WEBHOOK_SECRET: z.preprocess(emptyToUndefined, z.string().optional()),
     MAILTRAP_API_TOKEN: z.preprocess(emptyToUndefined, z.string().optional()),
@@ -55,9 +59,17 @@ const envSchema = z
     TWILIO_ACCOUNT_SID: z.preprocess(emptyToUndefined, z.string().optional()),
     TWILIO_AUTH_TOKEN: z.preprocess(emptyToUndefined, z.string().optional()),
     TWILIO_FROM_NUMBER: z.preprocess(emptyToUndefined, z.string().optional()),
+    TWILIO_TEST_RECIPIENT: z.preprocess(emptyToUndefined, z.string().optional()),
     LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   })
   .superRefine((data, ctx) => {
+    if (data.RAZORPAY_KEY_ID && !data.RAZORPAY_KEY_ID.startsWith("rzp_test_")) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["RAZORPAY_KEY_ID"],
+        message: "Only Razorpay test-mode keys (rzp_test_) are allowed in FinCore; live keys are strictly prohibited",
+      });
+    }
     if (
       data.STRIPE_SECRET_KEY &&
       (data.STRIPE_SECRET_KEY.startsWith("sk_live_") || data.STRIPE_SECRET_KEY.startsWith("rk_live_"))

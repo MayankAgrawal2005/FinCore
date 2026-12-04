@@ -62,7 +62,7 @@ export function createApp(options: AppOptions = {}): Express {
         callback(null, false);
       },
       credentials: true,
-      allowedHeaders: ["Content-Type", "x-csrf-token", "x-request-id", "Idempotency-Key"],
+      allowedHeaders: ["Content-Type", "x-csrf-token", "x-request-id", "x-reauth-token", "Idempotency-Key"],
     })
   );
   app.use(requestIdMiddleware);

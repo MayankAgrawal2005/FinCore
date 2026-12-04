@@ -5,13 +5,34 @@ import { getDatabasePool, withTransaction } from "../../database/pool.js";
 import { requireAuth, requireCsrf, requireRoles, STAFF_ROLES } from "../../middleware/auth.js";
 import { AppError } from "../../utils/errors.js";
 import { parsePositivePaise } from "../../utils/money.js";
-import { reconcileProviderPayments } from "../payments/payments.service.js";
+import {
+  createRazorpayTestOrder,
+  getRazorpayConfig,
+  reconcileProviderPayments,
+  recordPaymentIntentFailure,
+  verifyAndSettleRazorpayCheckout,
+} from "../payments/payments.service.js";
 
 const createPaymentIntentSchema = z
   .object({
     amountPaise: z.union([z.string().trim().min(1).max(20), z.number().int().positive()]),
     currency: z.literal("INR").default("INR"),
     idempotencyKey: z.string().trim().min(1).max(128),
+  })
+  .strict();
+
+const verifyRazorpayCheckoutSchema = z
+  .object({
+    razorpay_order_id: z.string().trim().min(5).max(120),
+    razorpay_payment_id: z.string().trim().min(5).max(120),
+    razorpay_signature: z.string().trim().min(16).max(256),
+  })
+  .strict();
+
+const failIntentSchema = z
+  .object({
+    reason: z.string().trim().max(300).optional(),
+    providerPaymentId: z.string().trim().max(120).optional(),
   })
   .strict();
 
@@ -34,6 +55,7 @@ export function createPaymentIntentsRouter(): Router {
       const parsed = createPaymentIntentSchema.parse(req.body);
       const amount = parsePositivePaise(parsed.amountPaise);
       const trimmedKey = parsed.idempotencyKey.trim();
+      const rpConfig = getRazorpayConfig();
 
       const result = await withTransaction(async (client) => {
         const walletRes = await client.query<{ id: string; wallet_code: string; status: string }>(
@@ -103,27 +125,59 @@ export function createPaymentIntentsRouter(): Router {
               createdAt: existing.created_at,
               updatedAt: existing.updated_at,
             },
+            razorpayOrder:
+              existing.provider_reference && rpConfig.isConfigured && rpConfig.keyId
+                ? {
+                    orderId: existing.provider_reference,
+                    amountPaise: existing.amount_paise,
+                    currency: "INR" as const,
+                    keyId: rpConfig.keyId,
+                  }
+                : null,
           };
         }
 
         const reference = `PI-${Date.now()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+        const providerLabel = rpConfig.isConfigured ? "razorpay_test" : "razorpay_sandbox_pending";
         const inserted = await client.query<{ id: string; created_at: string; updated_at: string }>(
           `INSERT INTO fincore.payment_intents (
              reference, customer_id, wallet_id, amount_paise, currency, status,
              provider, idempotency_key, request_fingerprint
            )
-           VALUES ($1, $2, $3, $4::bigint, 'INR', 'pending', 'stripe_sandbox_pending', $5, $6)
+           VALUES ($1, $2, $3, $4::bigint, 'INR', 'pending', $5, $6, $7)
            RETURNING id, created_at, updated_at`,
-          [reference, req.user!.userId, wallet.id, amount.toString(), trimmedKey, fingerprint]
+          [reference, req.user!.userId, wallet.id, amount.toString(), providerLabel, trimmedKey, fingerprint]
         );
+
+        const intentId = inserted.rows[0].id;
+        let providerRef: string | null = null;
+        if (rpConfig.isConfigured) {
+          const order = await createRazorpayTestOrder({
+            amountPaise: amount.toString(),
+            receipt: reference,
+            paymentIntentId: intentId,
+            walletCode: wallet.wallet_code,
+          });
+          providerRef = order.id;
+          await client.query(
+            `UPDATE fincore.payment_intents SET provider_reference = $2, updated_at = NOW() WHERE id = $1`,
+            [intentId, providerRef]
+          );
+        }
 
         await client.query(
           `INSERT INTO fincore.audit_logs (actor_user_id, action, entity_type, entity_id, metadata, request_id)
            VALUES ($1, 'PAYMENT_INTENT_CREATED', 'payment_intent', $2, $3::jsonb, $4)`,
           [
             req.user!.userId,
-            inserted.rows[0].id,
-            JSON.stringify({ reference, amountPaise: amount.toString(), currency: "INR" }),
+            intentId,
+            JSON.stringify({
+              reference,
+              amountPaise: amount.toString(),
+              currency: "INR",
+              provider: providerLabel,
+              providerReference: providerRef,
+            }),
             req.requestId ?? null,
           ]
         );
@@ -131,26 +185,37 @@ export function createPaymentIntentsRouter(): Router {
         return {
           idempotentReplay: false,
           paymentIntent: {
-            id: inserted.rows[0].id,
+            id: intentId,
             reference,
             walletId: wallet.id,
             walletCode: wallet.wallet_code,
             amountPaise: amount.toString(),
             currency: "INR",
             status: "pending",
-            provider: "stripe_sandbox_pending",
-            providerReference: null,
+            provider: providerLabel,
+            providerReference: providerRef,
             createdAt: inserted.rows[0].created_at,
             updatedAt: inserted.rows[0].updated_at,
           },
+          razorpayOrder:
+            providerRef && rpConfig.keyId
+              ? {
+                  orderId: providerRef,
+                  amountPaise: amount.toString(),
+                  currency: "INR" as const,
+                  keyId: rpConfig.keyId,
+                }
+              : null,
         };
       });
 
       res.status(result.idempotentReplay ? 200 : 201).json({
         simulatedPlatform: true,
-        providerIntegrationPending: true,
+        activeProvider: rpConfig.isConfigured ? "razorpay" : rpConfig.provider,
+        providerIntegrationPending: !rpConfig.isConfigured,
         idempotentReplay: result.idempotentReplay,
         paymentIntent: result.paymentIntent,
+        razorpayOrder: result.razorpayOrder,
       });
     } catch (error) {
       next(error);
@@ -210,9 +275,12 @@ export function createPaymentIntentsRouter(): Router {
         [...values, query.limit, offset]
       );
 
+      const rpConfig = getRazorpayConfig();
       res.status(200).json({
         simulatedPlatform: true,
-        providerIntegrationPending: true,
+        activeProvider: rpConfig.isConfigured ? "razorpay" : rpConfig.provider,
+        razorpayKeyId: rpConfig.isConfigured ? rpConfig.keyId : null,
+        providerIntegrationPending: !rpConfig.isConfigured,
         paymentIntents: rowsRes.rows.map((row) => ({
           id: row.id,
           reference: row.reference,
@@ -290,9 +358,12 @@ export function createPaymentIntentsRouter(): Router {
         throw new AppError(403, "FORBIDDEN", "You do not have access to this payment intent");
       }
 
+      const rpConfig = getRazorpayConfig();
       res.status(200).json({
         simulatedPlatform: true,
-        providerIntegrationPending: true,
+        activeProvider: rpConfig.isConfigured ? "razorpay" : rpConfig.provider,
+        razorpayKeyId: rpConfig.isConfigured ? rpConfig.keyId : null,
+        providerIntegrationPending: !rpConfig.isConfigured,
         paymentIntent: {
           id: row.id,
           reference: row.reference,
@@ -383,6 +454,47 @@ export function createPaymentIntentsRouter(): Router {
         };
       });
 
+      res.status(200).json({
+        simulatedPlatform: true,
+        paymentIntent: updated,
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post("/:id/razorpay/verify", async (req, res, next) => {
+    try {
+      const id = uuidParamSchema.parse(req.params.id);
+      const parsed = verifyRazorpayCheckoutSchema.parse(req.body);
+      const result = await verifyAndSettleRazorpayCheckout({
+        paymentIntentId: id,
+        userId: req.user!.userId,
+        razorpayOrderId: parsed.razorpay_order_id,
+        razorpayPaymentId: parsed.razorpay_payment_id,
+        razorpaySignature: parsed.razorpay_signature,
+        requestId: req.requestId,
+      });
+      res.status(200).json({
+        simulatedPlatform: true,
+        ...result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post("/:id/fail", async (req, res, next) => {
+    try {
+      const id = uuidParamSchema.parse(req.params.id);
+      const parsed = failIntentSchema.parse(req.body ?? {});
+      const updated = await recordPaymentIntentFailure({
+        paymentIntentId: id,
+        userId: req.user!.userId,
+        reason: parsed.reason,
+        providerPaymentId: parsed.providerPaymentId,
+        requestId: req.requestId,
+      });
       res.status(200).json({
         simulatedPlatform: true,
         paymentIntent: updated,

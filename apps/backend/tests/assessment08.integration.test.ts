@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import request from "supertest";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { runMigrations } from "../src/database/migrate.js";
 import {
@@ -285,5 +285,241 @@ describe("Assessments 06, 07, 08 & 12 Consistency, Risk, Webhooks & Workers inte
     expect(recon.globalLedgerMatches).toBe(true);
     expect(recon.mismatchCount).toBe(0);
     expect(recon.totalDebitsPaise).toBe(recon.totalCreditsPaise);
+  });
+
+  it("supports Razorpay test-mode orders, checkout & raw-body webhook verification, duplicate protection, failed payment handling, and Mailtrap/Twilio safety", async () => {
+    const aarav = await loginAs(app, "aarav.customer@fincore.demo");
+    const origFetch = globalThis.fetch;
+    const prevEnv = {
+      PAYMENT_PROVIDER: process.env.PAYMENT_PROVIDER,
+      RAZORPAY_KEY_ID: process.env.RAZORPAY_KEY_ID,
+      RAZORPAY_KEY_SECRET: process.env.RAZORPAY_KEY_SECRET,
+      RAZORPAY_WEBHOOK_SECRET: process.env.RAZORPAY_WEBHOOK_SECRET,
+      MAILTRAP_API_TOKEN: process.env.MAILTRAP_API_TOKEN,
+      MAILTRAP_INBOX_ID: process.env.MAILTRAP_INBOX_ID,
+      TWILIO_TEST_RECIPIENT: process.env.TWILIO_TEST_RECIPIENT,
+    };
+
+    try {
+      const rzpKeySecret = "rzp_test_secret_ci_mock_123456";
+      const rzpWebhookSecret = "rzp_whsec_ci_mock_123456";
+      process.env.PAYMENT_PROVIDER = "razorpay";
+      process.env.RAZORPAY_KEY_ID = "rzp_test_ci_mock_001";
+      process.env.RAZORPAY_KEY_SECRET = rzpKeySecret;
+      delete process.env.RAZORPAY_WEBHOOK_SECRET;
+
+      // Reject live Razorpay key prefix immediately
+      process.env.RAZORPAY_KEY_ID = "rzp_live_forbidden_key";
+      const liveBlocked = await aarav.agent
+        .post("/api/v1/payment-intents")
+        .set("x-csrf-token", aarav.csrfToken)
+        .send({ amountPaise: "50000", currency: "INR", idempotencyKey: "a08-rzp-live-reject" });
+      expect(liveBlocked.status).toBe(500);
+      expect(liveBlocked.body.error.code).toBe("LIVE_PAYMENT_KEY_FORBIDDEN");
+      process.env.RAZORPAY_KEY_ID = "rzp_test_ci_mock_001";
+
+      // Unsigned/unconfigured webhook secret rejects cleanly with 503
+      const unconfiguredWh = await request(app)
+        .post("/api/v1/webhooks/razorpay")
+        .set("Content-Type", "application/json")
+        .send(JSON.stringify({ event: "payment.captured", payload: { payment: { entity: { id: "pay_x" } } } }));
+      expect(unconfiguredWh.status).toBe(503);
+      expect(unconfiguredWh.body.error.code).toBe("WEBHOOK_SECRET_NOT_CONFIGURED");
+
+      // Mock Razorpay Test API + Mailtrap Sandbox HTTP calls cleanly for isolated CI runs
+      let capturedMockStatus = "captured";
+      let currentOrderId = "";
+      vi.stubGlobal("fetch", async (input: string | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url === "https://api.razorpay.com/v1/orders" && init?.method === "POST") {
+          const parsed = JSON.parse(String(init.body));
+          return new Response(
+            JSON.stringify({
+              id: `order_mock_${parsed.receipt}`,
+              amount: parsed.amount,
+              currency: "INR",
+              status: "created",
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          );
+        }
+        if (url.startsWith("https://api.razorpay.com/v1/payments/")) {
+          const payId = decodeURIComponent(url.split("/").pop() ?? "");
+          return new Response(
+            JSON.stringify({
+              id: payId,
+              order_id: payId === "pay_mock_mismatch" ? "order_wrong" : currentOrderId,
+              amount: 75000,
+              currency: "INR",
+              status: capturedMockStatus,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          );
+        }
+        if (url.startsWith("https://sandbox.api.mailtrap.io/api/send/")) {
+          return new Response(JSON.stringify({ success: true, message_ids: ["mt-mock-id-1"] }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        return origFetch(input as RequestInfo, init);
+      });
+
+      const startBalance = BigInt((await aarav.agent.get("/api/v1/wallets/me")).body.wallet.balancePaise);
+
+      // 1. Server-side Razorpay order creation
+      const createPi = await aarav.agent
+        .post("/api/v1/payment-intents")
+        .set("x-csrf-token", aarav.csrfToken)
+        .send({ amountPaise: "75000", currency: "INR", idempotencyKey: "a08-rzp-pi-1" });
+      expect(createPi.status).toBe(201);
+      expect(createPi.body.providerIntegrationPending).toBe(false);
+      expect(createPi.body.razorpayOrder.orderId).toMatch(/^order_mock_/);
+      const intentId = createPi.body.paymentIntent.id as string;
+      currentOrderId = createPi.body.razorpayOrder.orderId as string;
+
+      // 2. Reject invalid checkout signature without crediting wallet
+      const badCheckout = await aarav.agent
+        .post(`/api/v1/payment-intents/${intentId}/razorpay/verify`)
+        .set("x-csrf-token", aarav.csrfToken)
+        .send({
+          razorpay_order_id: currentOrderId,
+          razorpay_payment_id: "pay_mock_001",
+          razorpay_signature: "0".repeat(64),
+        });
+      expect(badCheckout.status).toBe(400);
+      expect(badCheckout.body.error.code).toBe("INVALID_PAYMENT_SIGNATURE");
+      expect(BigInt((await aarav.agent.get("/api/v1/wallets/me")).body.wallet.balancePaise)).toBe(startBalance);
+
+      // 3. Reject non-captured payment status from Razorpay API check without crediting wallet
+      const validCheckoutSig = crypto
+        .createHmac("sha256", rzpKeySecret)
+        .update(`${currentOrderId}|pay_mock_001`)
+        .digest("hex");
+      capturedMockStatus = "authorized";
+      const notCapturedRes = await aarav.agent
+        .post(`/api/v1/payment-intents/${intentId}/razorpay/verify`)
+        .set("x-csrf-token", aarav.csrfToken)
+        .send({
+          razorpay_order_id: currentOrderId,
+          razorpay_payment_id: "pay_mock_001",
+          razorpay_signature: validCheckoutSig,
+        });
+      expect(notCapturedRes.status).toBe(409);
+      expect(notCapturedRes.body.error.code).toBe("PAYMENT_NOT_CAPTURED");
+      expect(BigInt((await aarav.agent.get("/api/v1/wallets/me")).body.wallet.balancePaise)).toBe(startBalance);
+      capturedMockStatus = "captured";
+
+      // 4. Valid signature + captured status settles atomically & increments balance
+      const verifyOk = await aarav.agent
+        .post(`/api/v1/payment-intents/${intentId}/razorpay/verify`)
+        .set("x-csrf-token", aarav.csrfToken)
+        .send({
+          razorpay_order_id: currentOrderId,
+          razorpay_payment_id: "pay_mock_001",
+          razorpay_signature: validCheckoutSig,
+        });
+      expect(verifyOk.status).toBe(200);
+      expect(verifyOk.body.settled).toBe(true);
+      expect(verifyOk.body.financialEffectApplied).toBe(true);
+      expect(BigInt((await aarav.agent.get("/api/v1/wallets/me")).body.wallet.balancePaise)).toBe(
+        startBalance + 75000n
+      );
+
+      // 4. Duplicate checkout verify retry + Razorpay webhook delivery NEVER double-credit
+      const replayVerify = await aarav.agent
+        .post(`/api/v1/payment-intents/${intentId}/razorpay/verify`)
+        .set("x-csrf-token", aarav.csrfToken)
+        .send({
+          razorpay_order_id: currentOrderId,
+          razorpay_payment_id: "pay_mock_001",
+          razorpay_signature: validCheckoutSig,
+        });
+      expect(replayVerify.status).toBe(200);
+      expect(replayVerify.body.alreadySettled).toBe(true);
+      expect(replayVerify.body.financialEffectApplied).toBe(false);
+
+      process.env.RAZORPAY_WEBHOOK_SECRET = rzpWebhookSecret;
+      const rzpWhPayload = JSON.stringify({
+        event: "payment.captured",
+        payload: {
+          payment: {
+            entity: {
+              id: "pay_mock_001",
+              order_id: currentOrderId,
+              amount: 75000,
+              currency: "INR",
+              status: "captured",
+              notes: { fincore_payment_intent_id: intentId },
+            },
+          },
+        },
+      });
+      const rzpWhSig = crypto.createHmac("sha256", rzpWebhookSecret).update(rzpWhPayload).digest("hex");
+
+      const invalidRzpWh = await request(app)
+        .post("/api/v1/webhooks/razorpay")
+        .set("Content-Type", "application/json")
+        .set("x-razorpay-signature", "0".repeat(64))
+        .send(rzpWhPayload);
+      expect(invalidRzpWh.status).toBe(400);
+
+      const whDupRes = await request(app)
+        .post("/api/v1/webhooks/razorpay")
+        .set("Content-Type", "application/json")
+        .set("x-razorpay-signature", rzpWhSig)
+        .send(rzpWhPayload);
+      expect(whDupRes.status).toBe(200);
+      expect(whDupRes.body.financialEffectApplied).toBe(false);
+      expect(BigInt((await aarav.agent.get("/api/v1/wallets/me")).body.wallet.balancePaise)).toBe(
+        startBalance + 75000n
+      );
+
+      // 5. Failed payment handling marks intent 'failed' cleanly
+      const failPi = await aarav.agent
+        .post("/api/v1/payment-intents")
+        .set("x-csrf-token", aarav.csrfToken)
+        .send({ amountPaise: "25000", currency: "INR", idempotencyKey: "a08-rzp-pi-fail" });
+      expect(failPi.status).toBe(201);
+      const failRes = await aarav.agent
+        .post(`/api/v1/payment-intents/${failPi.body.paymentIntent.id}/fail`)
+        .set("x-csrf-token", aarav.csrfToken)
+        .send({ reason: "Customer cancelled test checkout" });
+      expect(failRes.status).toBe(200);
+      expect(failRes.body.paymentIntent.status).toBe("failed");
+
+      // 6. Mailtrap mocked send succeeds & Twilio without TWILIO_TEST_RECIPIENT skips safely
+      process.env.MAILTRAP_API_TOKEN = "mock-mailtrap-token";
+      process.env.MAILTRAP_INBOX_ID = "999999";
+      delete process.env.TWILIO_TEST_RECIPIENT;
+      const emailRes = await processNotificationDelivery({
+        channel: "email",
+        recipient: "aarav.customer@fincore.demo",
+        eventType: "SANDBOX_TOPUP_SUCCEEDED",
+        idempotencyKey: "notif-rzp-test-email",
+        message: "Mocked Mailtrap check",
+      });
+      expect(emailRes.status).toBe("sent");
+
+      const smsRes = await processNotificationDelivery({
+        channel: "sms",
+        recipient: "+919000000001",
+        eventType: "SANDBOX_TOPUP_SUCCEEDED",
+        idempotencyKey: "notif-rzp-test-sms",
+        message: "Mocked Twilio guard check",
+      });
+      expect(smsRes.status).toBe("sandbox_skipped");
+
+      const reconAfter = await reconcileLedgerAccounts();
+      expect(reconAfter.isBalanced).toBe(true);
+      expect(reconAfter.mismatchCount).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+      globalThis.fetch = origFetch;
+      for (const [k, v] of Object.entries(prevEnv)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
   });
 });
